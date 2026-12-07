@@ -35,5 +35,10 @@ Useful links:
 \author{
 \strong{Maintainer}: Robert Kubinec \email{bobkubinec@gmail.com} (\href{https://orcid.org/0000-0001-6655-4119}{ORCID})
 
+Authors:
+\itemize{
+  \item Robert Kubinec \email{bobkubinec@gmail.com} (\href{https://orcid.org/0000-0001-6655-4119}{ORCID})
+}
+
 }
 \keyword{internal}

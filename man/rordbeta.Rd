@@ -28,6 +28,30 @@ values for the mean (\code{mu}), dispersion (\code{phi}) and cutpoints
 governing the ratio of degenerate (discrete) to continuous
 responses.
 }
+\details{
+Each variate is drawn in two steps (see the Parameterization section
+for the notation). First, one of the three parts of the distribution is
+chosen with probabilities \eqn{P(y = 0)}, \eqn{P(0 < y < 1)} and
+\eqn{P(y = 1)}. Then, if the continuous part is chosen, the value is drawn
+from \eqn{\mathrm{Beta}(\mu\phi, (1 - \mu)\phi)}{Beta(mu phi, (1 - mu) phi)}.
+}
+\section{Parameterization}{
+
+Let \eqn{\eta = \mathrm{logit}(\mu)}{eta = qlogis(mu)} and let
+\eqn{k_1 < k_2}{k1 < k2} be the two \code{cutpoints}, both on the logit scale.
+Then
+\deqn{P(y = 0) = 1 - \mathrm{logit}^{-1}(\eta - k_1)}{P(y = 0) = 1 - plogis(eta - k1)}
+\deqn{P(y = 1) = \mathrm{logit}^{-1}(\eta - k_2)}{P(y = 1) = plogis(eta - k2)}
+\deqn{P(0 < y < 1) = \mathrm{logit}^{-1}(\eta - k_1) - \mathrm{logit}^{-1}(\eta - k_2)}{P(0 < y < 1) = plogis(eta - k1) - plogis(eta - k2)}
+and, given \eqn{0 < y < 1}{0 < y < 1}, \eqn{y} follows a beta distribution
+with mean \eqn{\mu}{mu} and precision \eqn{\phi}{phi}, that is
+\eqn{\mathrm{Beta}(\mu\phi, (1 - \mu)\phi)}{Beta(mu phi, (1 - mu) phi)}.
+
+In a model fit with \code{\link[=ordbetareg]{ordbetareg()}}, \eqn{\eta}{eta} is the linear predictor
+for the mean and the thresholds are the parameters \code{cutzero} and
+\code{cutzero + exp(cutone)}.
+}
+
 \examples{
 
 # generate 100 random variates with an average of 0.7
@@ -38,4 +62,7 @@ ordbeta_var <- rordbeta(n=100, mu=0.7, phi=2)
 # Will be approx mean = 0.7 with high positive skew
 
 summary(ordbeta_var)
+}
+\seealso{
+\code{\link[=dordbeta]{dordbeta()}}, \code{\link[=pordbeta]{pordbeta()}}, \code{\link[=qordbeta]{qordbeta()}}
 }

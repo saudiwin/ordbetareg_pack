@@ -49,7 +49,7 @@ set.seed(628871)
 
 The ordered beta regression model is designed explicitly for data with upper and lower bounds, such as survey slider scales, dose/response relationships, and anything that can be considered a proportion or a percentage. This type of data cannot be fit with the standard beta regression model because the beta distribution does not allow for any observations at the bounds, such as a percentage/proportion of 0% or 100%. The ordered beta regression model solves this problem by combining the beta distribution with an ordinal distribution over continuous and discrete, or degenerate, observations at the bounds. It is an efficient model that produces intelligible estimates that also respect the bounds of the dependent variable.
 
-**Please note that this is not the only implementation of ordered beta regression. For more info on alternatives, including other statistical software packages like Python or Julia, see the [package website](https://saudiwin.github.io/ordbetareg_pack/).**
+**Please note that the use of ordered beta regression in this package is deprecated as the model can now be estimated directly in the R package [brms](https://CRAN.R-project.org/package=brms) as `family='ordbeta'`. This code will be maintained for the purposes of backward compatibility and offering helper functions for diagnosing issues and visualizing ordered beta regression models, such as the `pp_check_ordbeta()` function. For other ways of estimating `ordbetareg`, including other statistical software packages like Python or Julia, see the [package website](https://saudiwin.github.io/ordbetareg_pack/).**
 
 This vignette covers a number of topics, from data preparation ([Data Preparation]), fitting a model ([Run In ordbetareg]), visualizing results ([Visualization]), interpreting results ([How to Report Results]), using multiple imputed datasets ([Multivariate and Missing Data]), performing mediation analysis ([Multivariate Modeling and Mediation Analysis]), modeling ancillary parameters like dispersion and cutpoints ([Modeling Dispersion and Cutpoints]), and power analysis for experimental designs ([Power Analysis]).
 
@@ -68,6 +68,8 @@ If you've enjoyed using the package, consider buying some `ordbetareg` swag! Cli
 ## `ordbetareg` and `brms`
 
 This notebook contains instructions for running the ordered beta regression model in the R package `ordbetareg`. `ordbetareg` is a front-end to `brms`, a very powerful regression modeling package based on the [Stan Hamiltonian Markov Chain Monte Carlo](https://mc-stan.org/) sampler. I only show in this vignette a small part of the features which are available via `brms`, and I refer the user to the [copious documentation describing the features of the brms package](http://paulbuerkner.com/brms/). Suffice it to say that most kinds of regression models can be fit with the software, including hierarchical, dynamic, nonlinear and multivariate models (or all of the above in combination). The `ordbetareg` package allows for all of these features to be used with the ordered regression model distribution by adding this distribution to `brms`.
+
+**As mentioned above, you can now estimate ordered beta models directly with `brms`, and this code is maintained primarily for backward compatibility and for the unique plotting functions in this pakcage.**
 
 ## Citation
 
@@ -102,7 +104,7 @@ This syntax is different from that used in the `ordbetareg` package, and is most
 
 # Data Preparation
 
-In this vignette I use an empirical application from data from a Pew Forum survey built into the package to show how the package works. It is also possible to generate simulated ordered beta data using the `rordbeta` function, as I do later in this guide. The following plot shows a histogram of respondents' views towards college professors based on a bounded 0 to 100 scale:
+In this vignette I use an empirical application from data from a Pew Forum survey built into the package to show how the package works. It is also possible to generate simulated ordered beta data using the `rordbeta` function, as I do later in this guide (the density, distribution and quantile functions are `dordbeta`, `pordbeta` and `qordbeta`). The following plot shows a histogram of respondents' views towards college professors based on a bounded 0 to 100 scale:
 
 ```{r load_data}
 
@@ -192,7 +194,9 @@ Because this model is somewhat complicated with multiple ordinal factors and mul
 
 ## Priors
 
-The default priors in `ordbetareg` are weakly informative for data that is scaled roughly between $[-10,10]$. Outside of those scales, you may want to increase the SD of the Normal prior on regression coefficients via the `coef_prior_sd` and/or `phi_coef_prior_sd` options to `ordbetareg` (depending on whether the prior is for the coefficients in the main outcome model or the auxiliary dispersion `phi` regression). If you need to set a specific prior on the intercept, pass values to the `intercept_prior_mean`/`phi_intercept_prior_mean` and `intercept_prior_sd`/`phi_intercept_prior_sd` parameters (you need to have values for both for the prior to be set correctly) to set a Normally-distributed prior on the intercept. You can also zero out the intercept by setting a tight prior around 0, such as `intercept_prior_mean=0` and `intercept_prior_sd=0.001`.
+The default priors in `ordbetareg` are weakly informative for data that is scaled roughly between $[-10,10]$. Outside of those scales, you may want to increase the SD of the Normal prior on regression coefficients via the `coef_prior_SD` and/or `phi_coef_prior_SD` options to `ordbetareg` (depending on whether the prior is for the coefficients in the main outcome model or the auxiliary dispersion `phi` regression). By default, intercepts get a weakly informative `student_t(3, 0, 2.5)` prior on the logit scale. If you need to set a specific prior on the intercept, pass values to the `intercept_prior_mean`/`phi_intercept_prior_mean` and `intercept_prior_SD`/`phi_intercept_prior_SD` parameters to set a Normally-distributed prior on the intercept (if you only set one of the two, the other is taken from the corresponding coefficient prior). You can also zero out the intercept by setting a tight prior around 0, such as `intercept_prior_mean=0` and `intercept_prior_SD=0.001`.
+
+You don't need to tell `ordbetareg` which parts of the model have covariates: priors are matched to the parameters the formula creates, so intercept-only models, models for `phi` and multivariate models all get the appropriate priors automatically.
 
 If you need to do something more involved with priors, you can use the `extra_prior` option. This argument can take any `brms`-specified prior, including any of the many `brms` options for priors. If you want to set your own priors and ignore all the prior-related arguments, you can also use the `manual_prior` option and again pass a `brms`-compliant prior object. This is necessary if you want to change the cutpoints or model the cutpoints directly, as I explain below.
 
@@ -233,7 +237,7 @@ The plot shows that the model sees significant heterogeneity between the discret
 
 The best way to visualize model fit is to plot the full predictive distribution relative to the original outcome. Because ordered beta regression is a mixed discrete/continuous model, a separate plotting function, `pp_check_ordbeta`, is included that accurately handles the unique features of this distribution. This function returns a list with two plots, `discrete` and `continuous`, which can either be printed and plotted or further modified as `ggplot2` objects.
 
-The discrete plot, which is a bar graph, shows that the posterior distribution accurately captures the number of different types of responses (discrete or continuous) in the data. For the continuous plot, shown as a density plot with one line per posterior draw, the model can't capture all of the modality in the distribution -- there are effectively four separate modes -- but it is reasonably accurate over the middle responses and the responses near the bounds.
+The discrete plot, which is a bar graph, shows that the posterior distribution captures the number of different types of responses (discrete or continuous) in the data. This is expected for almost any model, because the two cutpoints are free parameters that can match the shares of 0s and 1s, so the calibration checks in the next section are a more robust measure of fit. For the continuous plot, shown as a density plot with one line per posterior draw, the model can't capture all of the modality in the distribution -- there are effectively four separate modes -- but it is reasonably accurate over the middle responses and the responses near the bounds.
 
 ```{r post_predict,message=F}
 
@@ -251,6 +255,24 @@ plots$continuous
 ```
 
 The `pp_check_ordbeta` function can also show each posterior draw one at a time in an animated plot if the `animate` option is set to TRUE. This option requires the installation of the additional packages `gganimate` and `transformr`.
+
+## Calibration Checks
+
+Three further checks, following the recommendations of [Säilynoja et al. (2025)](https://doi.org/10.48550/arXiv.2503.01509) for discrete and mixed outcomes, look for miscalibration rather than comparing marginal counts. They were proposed and prototyped by Magnus Johansson and require the `bayesplot` package (version 1.16.0 or later). Each has an in-sample version and a leave-one-out version (`loo=TRUE`), which avoids the optimism of checking a model against the data it was fit to.
+
+`ppc_ordbeta_calibration` checks whether the predicted probabilities of the two discrete events, $P(y > 0)$ and $P(y = 1)$, are calibrated: a calibrated model follows the dashed diagonal, and the shaded band shows the variation expected if the model were true. `ppc_ordbeta_pav_residuals` plots the same miscalibration against a covariate, which shows where along that covariate the model goes wrong. `ppc_ordbeta_pit_ecdf` checks the whole outcome, discrete and continuous values together, by testing whether the probability integral transform of each observation is uniform.
+
+```{r calibration, message=F, eval=requireNamespace("bayesplot", quietly=TRUE) && utils::packageVersion("bayesplot") >= "1.16.0"}
+
+ppc_ordbeta_calibration(ord_fit_mean, loo=TRUE, seed=1)
+
+ppc_ordbeta_pav_residuals(ord_fit_mean, "income", seed=1)
+
+ppc_ordbeta_pit_ecdf(ord_fit_mean, loo=TRUE, seed=1)
+
+```
+
+The PIT check rejects uniformity for this model. The cause is heaping in the continuous part of the outcome: many respondents chose exactly 50, which a beta distribution cannot represent (the same spike is visible in the continuous posterior predictive plot above).
 
 ## Probability of Components of the Scale
 
@@ -381,7 +403,9 @@ In the following code, I show how to model a Gaussian/Normally-distributed varia
 ```{r mult_variate}
 
 # generate a new Gaussian/Normal outcome with same predictor X and mediator
-# Z
+# Z (the seed makes these the data that the saved fit_multivariate used)
+
+set.seed(628871)
 
 X <- runif(n = 100,0,1)
 
@@ -392,6 +416,7 @@ Z <- rnorm(100, mean=3*X)
 
 outcome <- rordbeta(n=100, mu = plogis(.4 * X + 1.5 * Z))
 
+mv_data <- tibble(outcome=outcome, X=X, Z=Z)
 
 # use the bf function from brms to specify two formulas/responses
 # set_rescor must be FALSE as one distribution is not Gaussian (ordered beta)
@@ -404,8 +429,7 @@ mod2 <- bf(outcome ~ X + Z)
 if(run_model) {
   
   fit_multivariate <- ordbetareg(formula=mod1 + mod2 + set_rescor(FALSE),
-                                 data=tibble(outcome=outcome,
-                                             X=X,Z=Z),
+                                 data=mv_data,
                                  cores=1,chains=1, iter=niters,warmup=nwarmup)
   
 }
@@ -428,7 +452,7 @@ bayestestR::mediation(fit_multivariate)
 
 ```
 
-Because the effect of `Z` on the outcome is positive, and `X` has a positive direct (unmediated effect) on the outcome, the total effect of `X` on the outcome is larger than the direct effect of `X` without considering mediation.
+Because `X` increases `Z`, and `Z` increases the outcome, most of the effect of `X` on the outcome runs through `Z`. In the simulation, the direct (unmediated) effect of `X` is 0.4 on the logit scale and the indirect effect is 3 × 1.5 = 4.5, and the estimates show the same pattern: the indirect effect is much larger than the direct effect, whose interval includes zero with only 100 observations. As a result, the total effect of `X` on the outcome is larger than the direct effect of `X` without considering mediation.
 
 # Modeling Dispersion and Cutpoints
 
@@ -438,9 +462,9 @@ In this section I show how you can use `brms` distributional regression features
 
 As I explain in the paper, one of the main advantages of using a Beta regression model is its ability to model the dispersion among respondents not just in terms of variance (i.e. heteroskedasticity) but also the shape of dispersion, whether it is U or inverted-U shaped. Conceptually, a U shape would imply that respondents are bipolar, moving towards the extremes. An inverted-U shape would imply that respondents tend to cluster around a central value. We can predict these responses conditionally in the sample by adding predictors for `phi`, the scale/dispersion parameter in the Beta distribution. Higher values of `phi` imply a uni-modal distribution clustered around a central value, with increasing `phi` implying more clustering. Lower values of `phi` imply a bi-modal distribution with values at the extremes. Notably, these effects are calculated independently of the expected value, or mean, of the distribution, so values of `phi` will produce different shapes depending on the average value.
 
-The one change we need to make to fit this model is to add a formula predicting `phi` in the code below. Because we now have two formulas--one for the mean and one for dispersion--I use the `bf` function to indicate these two sub-models. I also need to specify `phi_reg` to be TRUE because some of the priors will change (or if you want to be adventurous, use the `manual_prior` option).
+The one change we need to make to fit this model is to add a formula predicting `phi` in the code below. Because we now have two formulas--one for the mean and one for dispersion--I use the `bf` function to indicate these two sub-models. The priors adjust automatically: the coefficients for `phi` get the `phi_coef_prior_mean`/`phi_coef_prior_SD` prior instead of the exponential prior on a constant `phi`.
 
-Because there is no need to model the mean, I leave the first formula as `therm ~ 1` with the 1 representing only an intercept, not a covariate. I then specify a separate model for `phi` with an interaction between `age` and `sex` to see if these covariates are associated with dispersion. I set `phi_reg` to `"only"` because I am only including covariates for predicting `phi` instead of also `therm` (in which case I would want to set the option to `"both"`).
+Because there is no need to model the mean, I leave the first formula as `therm ~ 1` with the 1 representing only an intercept, not a covariate. I then specify a separate model for `phi` with an interaction between `age` and `sex` to see if these covariates are associated with dispersion.
 
 ```{r run_brms_phi}
 
@@ -448,7 +472,6 @@ if(run_model) {
   
   ord_fit_phi <- ordbetareg(bf(therm ~ 1, 
                                phi ~ age + sex),
-                            phi_reg = "only",
                             data=model_data,
                             cores=2,chains=2,iter=niters,warmup=nwarmup,
                             refresh=0)

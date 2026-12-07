@@ -22,9 +22,9 @@ pp_check_ordbeta(
 \item{model}{A fitted \link{ordbetareg} model.}
 
 \item{dv}{If you fit a model with multiple DVs/responses,
-pass the name of the DV as a character value.
-Note: this must be the same as the name of the column
-in the data used to fit the model.}
+pass the name of the DV as a character value: either the name
+of the column in the data used to fit the model (e.g. \code{"y_1"}) or the
+response name \code{brms} uses for it (e.g. \code{"y1"}).}
 
 \item{type}{Default is "both" for creating both a
 discrete (bar) and continuous (density) plot. Can also be
@@ -34,7 +34,8 @@ discrete (bar) and continuous (density) plot. Can also be
 \item{ndraws}{Number of posterior draws to use to calculate estimates and show in plot.
 Defaults to 10.}
 
-\item{cores}{Number of cores to use to produce posterior predictive distribution. Defaults to NULL or 1 core.}
+\item{cores}{Number of cores to use to produce posterior predictive distribution.
+Defaults to NULL, which uses the \code{mc.cores} option (1 core if unset).}
 
 \item{group}{A factor variable of the same number of
 rows as the data that is used to broduce grouped
@@ -64,13 +65,21 @@ If "both", prints both plots and returns a list of both plots as
 as a \code{ggplot2} object.
 }
 \description{
-The standard \link[brms:pp_check.brmsfit]{brms::pp_check} plot available via \code{brms}
+The standard \link[brms:pp_check]{brms::pp_check} plot available via \code{brms}
 is not accurate for ordbetareg models because an
 ordered beta regression has both continuous and discrete
 components. This function implements a bar plot and a density
 plot for the continuous and discrete elements separately,
 and will return accurate posterior predictive plots
 relative to the data.
+}
+\details{
+The discrete panel compares observed and predicted counts of the
+bottom, middle and top of the scale. Because the two cutpoints are free
+parameters, the predicted counts will match the data closely for almost
+any model, so this panel says little about fit on its own. For checks
+that can detect misfit, see \code{\link[=ppc_ordbeta_calibration]{ppc_ordbeta_calibration()}},
+\code{\link[=ppc_ordbeta_pav_residuals]{ppc_ordbeta_pav_residuals()}} and \code{\link[=ppc_ordbeta_pit_ecdf]{ppc_ordbeta_pit_ecdf()}}.
 }
 \examples{
 
@@ -92,4 +101,8 @@ out_plots$continuous
 
 out_plots$discrete + ggplot2::ggtitle("New title")
 
+}
+\seealso{
+\code{\link[=ppc_ordbeta_calibration]{ppc_ordbeta_calibration()}}, \code{\link[=ppc_ordbeta_pav_residuals]{ppc_ordbeta_pav_residuals()}},
+\code{\link[=ppc_ordbeta_pit_ecdf]{ppc_ordbeta_pit_ecdf()}}
 }

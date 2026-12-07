@@ -42,6 +42,88 @@
 #' formula to address this issue, `ordbetareg` does not support this
 #' syntax. Instead, use `center=FALSE` as an option to [brms::bf()].
 #'
+#' Priors are matched to the parameters the formula creates. Coefficients
+#' on the mean get the `coef_prior_*` prior; a constant `phi` gets the
+#' `phi_prior` exponential prior, while a modeled `phi` (e.g. `phi ~ x` in
+#' [brms::bf()]) gets the `phi_coef_prior_*` prior on its coefficients; and
+#' the intercepts get the `intercept_prior_*` and `phi_intercept_prior_*`
+#' priors, or `student_t(3, 0, 2.5)` if those are not set. A model with only
+#' an intercept for the mean (e.g. `y ~ 1 + (1|group)`) needs no special
+#' options.
+#'
+#' For multivariate models built with [brms::mvbf()] or `mvbind()`, every
+#' response without a family of its own is modeled with the ordered beta
+#' distribution and gets its own set of the priors above. Responses given a
+#' family, such as `bf(z ~ x, family = gaussian())`, are left to `brms` and
+#' its default priors.
+#'
+#' @section Composition models:
+#' With `family = "ordered_dirichlet"` or `"zadr"`, the response is a
+#' composition: shares of a whole that sum to one, any of which may be
+#' exactly zero (e.g. budget shares or time use). Give it as one column per
+#' category, `cbind(y1, y2, y3) ~ x`, with every row summing to 1. Both models
+#' first draw which shares are nonzero, then the nonzero shares from a
+#' Dirichlet distribution whose means are a softmax of one linear predictor
+#' per category, taken over the nonzero categories only, and whose precision
+#' is `phi` (which can be modeled, e.g. `bf(cbind(y1, y2, y3) ~ x, phi ~ x)`).
+#' In both, the first column is the reference category: its linear predictor
+#' is zero, and every other category has its own coefficients (named
+#' `mu<category>` in the output), relative to it. Reorder the columns in
+#' `cbind()` to choose another reference.
+#'
+#' * `"ordered_dirichlet"`: each category has a latent utility
+#'   \eqn{z_k = \theta_k + \epsilon_k} with independent standard Gumbel
+#'   errors, where \eqn{\theta_k} is the linear predictor that sets the
+#'   category's mean share, so that the softmax of the linear predictors is
+#'   the chance of each category having the largest utility. Category
+#'   \eqn{k} is zero when it trails the best of the other categories by more
+#'   than its threshold \eqn{c_k}, conditional on at least one category being
+#'   nonzero. A covariate that raises a category's share relative to the
+#'   reference also makes it less likely to be zero, and every category's
+#'   chance of a zero, the reference's included, depends on the covariates.
+#'   The thresholds are named `cut` plus the category's letter by column
+#'   position (`cutA` for the first column, `cutB`, ...), with prior
+#'   `normal(0, 3)`; a negative threshold means the category is present only
+#'   when it leads the others by more than \eqn{-c_k}. With two categories the
+#'   model is the ordered beta with cutpoints \eqn{-c_2} and \eqn{c_1}. When
+#'   `init` is left at its default, the thresholds start at 1 and the other
+#'   parameters at random. Limited to 10 categories.
+#' * `"zadr"` (Bayesian zero-adjusted Dirichlet, after Tsagris and Stewart
+#'   2018): the pattern of zeros follows fixed probabilities, one for each
+#'   of the \eqn{2^K - 1} patterns with at least one nonzero share, whatever
+#'   the covariates. They are estimated as positive weights named `pat` plus
+#'   the letters of the nonzero categories by column position; use
+#'   [zadr_patterns()] for the probabilities. Limited to 8 categories.
+#'
+#'   Their prior is a symmetric Dirichlet with concentration
+#'   \eqn{\alpha}, set by `dirichlet_prior` (default 1). It adds
+#'   \eqn{\alpha} imaginary observations to each pattern, so the posterior
+#'   mean of a pattern's probability is
+#'   \eqn{(n_b + \alpha) / (N + (2^K - 1)\alpha)}, where \eqn{n_b} of the
+#'   \eqn{N} observations have pattern \eqn{b}. The default is flat over the
+#'   pattern probabilities, but it is not neutral: it expects most of the
+#'   patterns to occur, and because each category is zero in nearly half of
+#'   the patterns, it pulls every category's rate of zeros toward one half.
+#'   Smaller values expect a few patterns to dominate. The number of
+#'   patterns doubles with each category, and so does the prior's weight:
+#'   the default adds 7 imaginary observations with 3 categories and 255
+#'   with 8 categories. With more than 3 categories, `ordbetareg()` warns if
+#'   `dirichlet_prior` is not set. A smaller value such as 0.1 often fits
+#'   better; compare the fits with [brms::loo()]. Below 1, an observation
+#'   whose pattern occurs only once is influential, which can give high
+#'   Pareto \eqn{k} values.
+#'
+#' The coefficient, intercept and `phi` prior arguments apply to every
+#' category but the reference. `true_bounds` is not used, nor is
+#' `dirichlet_prior` for `"ordered_dirichlet"`. [brms::posterior_predict()] and [brms::posterior_epred()]
+#' return draws x observations x categories arrays, and [brms::loo()] works
+#' as for any other model. Composition models cannot be part of a
+#' multivariate model.
+#'
+#' @references Tsagris, M. and Stewart, C. (2018). A Dirichlet regression
+#'   model for compositional data with zeros. *Lobachevskii Journal of
+#'   Mathematics*, 39(3), 398-412.
+#'
 #' @param formula Either an R formula in the form response/DV ~ var1 + var2
 #'   etc. *or* formula object as created/called by the `brms`
 #'   [brms::bf] function.
@@ -49,19 +131,16 @@
 #' @param true_bounds If the true bounds of the outcome/response
 #'   don't exist in the data, pass a length 2 numeric vector
 #'   of the minimum and maximum bounds to properly normalize
-#'   the outcome/response
+#'   the outcome/response. For multivariate models, either one
+#'   vector used for every ordered beta response or a list of
+#'   vectors named by response variable.
 #' @param use_brm_multiple (T/F) Whether the model should use
 #'   [brms::brm_multiple] for multiple
 #'   imputation over multiple dataframes passed
 #'   as a list to the `data` argument
-#' @param phi_reg Whether you are including a linear model predicting
-#'   the dispersion  parameter, phi, and/or for the response. If you are
-#'   including models for both, pass option 'both'. If you only have an
-#'   intercept for the outcome (i.e. a 1 in place of covariates), pass 'only'.
-#'   If you only have intercepts for phi (such as a varying intercepts/random effects)
-#'   model, pass the value "intercepts". To set priors on these intercepts,
-#'   use the `extra-prior` option with the [brms::set_prior] function (class="sd").
-#'   If no model of any kind for phi, the default, pass 'none'.
+#' @param phi_reg Deprecated and ignored. Priors are now matched to the
+#'   parameters in the formula, so there is no need to say whether `phi`
+#'   is modeled. This argument will be removed in a future release.
 #' @param coef_prior_mean The mean of the Normal distribution prior on the
 #'   regression coefficients (for predicting the mean of the response).
 #'   Default is 0.
@@ -70,17 +149,25 @@
 #'   Default is 5, which makes the prior weakly informative on the
 #'   logit scale.
 #' @param intercept_prior_mean The mean of the Normal distribution prior
-#' for the intercept. By default is NULL, which means the intercept
-#' receives the same prior as `coef_prior_mean`. To zero out the
-#' intercept, set this parameter to 0 and `coef_prior_SD` to a
+#' for the intercept. If both this and `intercept_prior_SD` are NULL
+#' (the default), the intercept gets a `student_t(3, 0, 2.5)` prior on the
+#' logit scale, the same default `brms` gives a centered intercept. A
+#' non-centered intercept (`center = FALSE` or `0 + Intercept`) is a
+#' coefficient in `brms` and by default gets the coefficient prior instead.
+#' If only `intercept_prior_SD` is set, the mean is
+#' `coef_prior_mean`. To zero out the
+#' intercept, set this parameter to 0 and `intercept_prior_SD` to a
 #' very small number (0.01 or smaller). NOTE: the default intercept
-#' in `brms` is centered (mean-subtracted) by default. To use a
+#' in `brms` is centered: `brms` subtracts the predictor means internally, so
+#' the prior applies to the intercept at the means of the predictors whether
+#' or not you center them yourself. To use a
 #' traditional intercept, either add `0 + Intercept` to the
 #' formula or specify `center=FALSE` in the `bf` formula function for
 #' `brms`. See [brms::brmsformula()] for more info.
 #' @param intercept_prior_SD The SD of the Normal distribution prior
-#' for the intercept. By default is NULL, which means the intercept
-#' receives the same prior SD as `coef_prior_SD`.
+#' for the intercept. If both this and `intercept_prior_mean` are NULL
+#' (the default), the intercept gets a `student_t(3, 0, 2.5)` prior. If
+#' only `intercept_prior_mean` is set, the SD is `coef_prior_SD`.
 #' @param phi_prior The mean parameter of the exponential prior on
 #'  phi, which determines the dispersion of the beta distribution. The
 #'  default is .1, which equals a mean of 10 and is thus weakly
@@ -94,9 +181,11 @@
 #'   (alpha parameter) governing the location of the cutpoints between
 #'   the components of the response (continuous vs. degenerate).
 #'   The default is 1 which puts equal probability on
-#'   degenerate versus continuous responses. Likely only needs to be
-#'   changed in a repeated sampling situation to stabilize the cutpoint
-#'   locations across samples.
+#'   degenerate versus continuous responses. For `family = "zadr"`, the standard value of 1
+#'   can result in a poorly-fitting model if only some of the k categories are present.
+#'   A lower value, such as 0.1, (i.e., more sparse category patterns) can result in a better
+#'   fit. see "Composition models"
+#'   below.
 #' @param phi_coef_prior_mean The mean of the Normal distribution prior on the
 #'   regression coefficients for predicting phi, the dispersion parameter.
 #'   Only useful if a linear model is being fit to phi.
@@ -107,19 +196,20 @@
 #'   Default is 5, which makes the prior weakly informative on the
 #'   exponential scale.
 #' @param phi_intercept_prior_mean The mean of the Normal distribution prior
-#' for the phi (dispersion) regression intercept. By default is NULL,
-#' which means the intercept
-#' receives the same prior as `phi_coef_prior_mean`. To zero out the
-#' intercept, set this parameter to 0 and `phi_coef_prior_SD` to a
-#' very small number (0.01 or smaller).
+#' for the phi (dispersion) regression intercept, on the log scale. Only used
+#' if `phi` is modeled. If both this and `phi_intercept_prior_SD` are NULL
+#' (the default), the intercept gets a `student_t(3, 0, 2.5)` prior. If only
+#' `phi_intercept_prior_SD` is set, the mean is `phi_coef_prior_mean`. To
+#' zero out the intercept, set this parameter to 0 and
+#' `phi_intercept_prior_SD` to a very small number (0.01 or smaller).
 #' @param phi_intercept_prior_SD The SD of the Normal distribution prior
-#' for the phi (dispersion) regression intercept. By default is NULL,
-#' which means the intercept
-#' receives the same prior SD as `phi_coef_prior_SD`.
+#' for the phi (dispersion) regression intercept. If only
+#' `phi_intercept_prior_mean` is set, the SD is `phi_coef_prior_SD`.
 #' @param extra_prior An additional prior, such as a prior for a specific
 #'  regression coefficient, added to the outcome regression by passing one of the `brms`
 #'  functions [brms::set_prior] or [brms::prior_string] with appropriate
-#'  values.
+#'  values. A prior given here replaces the package's prior for the same
+#'  parameter, if there is one.
 #' @param manual_prior If you want to set your own custom priors with `brms`,
 #' use this option to pass any valid `brms` priors such as those created with
 #' [brms::set_prior] or [brms::prior_string]. Note that this option replaces
@@ -137,6 +227,9 @@
 #'   not too large in absolute size).
 #' @param return_stancode If `TRUE`, will pass back the *only* the Stan code for the
 #' model as a character vector rather than fitting the model.
+#' @param family The distribution of the response: `"ordbeta"` (the default)
+#'   for ordered beta regression, or `"ordered_dirichlet"` or `"zadr"` for a
+#'   composition with zeros. See "Composition models" below.
 #' @param ... All other arguments passed on to the `brm` function
 #' @return A `brms` object fitted with the ordered beta regression distribution.
 #' @examples
@@ -177,7 +270,7 @@
 #'
 #' summary(ord_fit_mean)
 #' @importFrom brms brm brm_multiple
-#' @importFrom brms bf make_stancode
+#' @importFrom brms bf make_stancode custom_family stanvar set_prior posterior_predict
 #' @export
 ordbetareg <- function(formula=NULL,
                        data=NULL,
@@ -198,66 +291,28 @@ ordbetareg <- function(formula=NULL,
                        manual_prior=NULL,
                        init ="0",
                        return_stancode=FALSE,
+                       family="ordbeta",
                        ...) {
+
+  # what the user passed as `data`, captured before `data` is changed below
+  data_expr <- substitute(data)
+
+  if(family=="ordbeta") {
+
+    message("Please note that the R brms package now implements the ordered beta family directly (as argument family='ordbeta'), 
+            and as a consequence, this function is deprecated for ordered beta regression as the brms package offers more functionality.
+            This function will continue to be maintained for backward compatibility, and the convenience plot functions (plot_hk, pp_check_ordbeta) will 
+            continue to be made available via this package. Please note that there is also a convenience function, refresh_ordbeta(), that can
+            be used to modify an old ordbetareg fit to work with current post-prediction functions like
+            posterior_predict().")
+
+  }
+
+  family <- match.arg(family, c("ordbeta", .composition_families))
 
   if(is.null(formula)) {
 
     stop("You must pass a formula to the formula argument.")
-
-  }
-
-  # determine whether to fit the model
-
-  if(return_stancode) {
-
-    fit_func <- make_stancode
-
-  } else {
-
-    if(use_brm_multiple) {
-
-      fit_func <- brm_multiple
-
-    } else {
-
-      fit_func <- brm
-
-    }
-
-  }
-
-
-  if('brmsformula' %in% class(formula)) {
-
-    dv <- all.vars(formula$formula)[1]
-
-    #formula$formula <- .update2.formula(formula$formula, paste0(offset," + Intercept "))
-
-  } else if('mvbrmsformula' %in% class(formula)) {
-
-    dv <- lapply(formula$forms, function(var) {
-
-      all.vars(var$formula)[1]
-
-    })
-
-    # formula$forms <- lapply(formula$forms, function(var) {
-    #
-    #   if(is.null(var$family)) {
-    #
-    #     var$formula <- .update2.formula(var$formula, paste0(offset," + Intercept "))
-    #
-    #   }
-    #
-    #     var
-    #
-    # })
-
-  } else {
-
-    dv <- all.vars(formula)[1]
-
-    #formula <- .update2.formula(formula, paste0(offset," + Intercept "))
 
   }
 
@@ -267,794 +322,320 @@ ordbetareg <- function(formula=NULL,
 
   }
 
-  all_fam_types <- sapply(formula$forms, function(var) var$family$family)
+  if(!missing(phi_reg)) {
 
-  # figure out where it is so we can edit it
+    message("The `phi_reg` argument is no longer needed and is ignored: priors ",
+            "are now matched to the parameters in the formula. It will be ",
+            "removed in a future release.")
+
+  }
+
+  if(use_brm_multiple && is.data.frame(data)) {
+
+    stop("To use brm_multiple with ordbetareg, please pass the multiple imputed datasets as a list to the data argument.\nMice objects are not currently supported.")
+
+  }
+
+  # one canonical brms formula; bf() also turns an mvbind() formula into a
+  # multivariate formula with one sub-formula per response
+
+  if(!inherits(formula, c("brmsformula", "mvbrmsformula"))) {
+
+    formula <- brms::bf(formula)
+
+  }
+
+  if(family != "ordbeta") {
+
+    fit <- .fit_composition(
+      formula=formula, data=data, family=family,
+      use_brm_multiple=use_brm_multiple, true_bounds=true_bounds,
+      coef_prior=c(coef_prior_mean, coef_prior_SD),
+      intercept_prior=.fill_prior_pair(intercept_prior_mean, intercept_prior_SD,
+                                       coef_prior_mean, coef_prior_SD),
+      phi_prior=phi_prior,
+      phi_coef_prior=c(phi_coef_prior_mean, phi_coef_prior_SD),
+      phi_intercept_prior=.fill_prior_pair(phi_intercept_prior_mean,
+                                           phi_intercept_prior_SD,
+                                           phi_coef_prior_mean,
+                                           phi_coef_prior_SD),
+      pattern_alpha=if(missing(dirichlet_prior)) 1 else dirichlet_prior,
+      default_pattern_alpha=missing(dirichlet_prior),
+      extra_prior=extra_prior, manual_prior=manual_prior, init=init,
+      return_stancode=return_stancode, ...)
+
+    return(if(use_brm_multiple) fit else .set_data_name(fit, data_expr))
+
+  }
+
+  # normalize every ordered beta response to [0, 1]
+
+  resp_cols <- .response_columns(formula)
 
   if(use_brm_multiple) {
 
-    if(is.data.frame(data))
-      stop("To use brm_multiple with ordbetareg, please pass the multiple imputed datasets as a list to the data argument.\nMice objects are not currently supported.")
-
-    if(length(dv)==1) {
-
-      dv_pos <- which(names(data[[1]])==dv)
-
-
-      data <- lapply(data, function(d) {
-
-        if(!(all(d[[dv_pos]] >= 0 & d[[dv_pos]] <= 1,na.rm=T))) {
-
-          d[[dv_pos]] <- normalize(d[[dv_pos]],true_bounds=true_bounds)
-
-        } else {
-
-          attr(d[[dv_pos]], "upper_bound") <- 1
-          attr(d[[dv_pos]], "lower_bound") <- 0
-
-        }
-
-        d
-
-      })
-
-    } else {
-
-      # multivariate adjustment necessary
-
-      dv_pos <- sapply(dv, function(d) {
-
-        which(names(data)==d)
-
-      })
-
-      data <- lapply(data, function(d) {
-
-        d_prime <- lapply(1:length(d), function(c) {
-
-          if(c %in% dv_pos) {
-
-            if(is.null(formula$forms[[which(dv_pos==c)]]$family)) {
-
-              if(!(all(d[[c]] >= 0 & d[[c]] <= 1,na.rm=T))) {
-
-                out_var <- normalize(d[[c]],true_bounds=true_bounds)
-
-              } else {
-
-                out_var <- d[[c]]
-
-                attr(out_var, "upper_bound") <- 1
-                attr(out_var, "lower_bound") <- 0
-
-              }
-            } else {
-
-              out_var <- d[[c]]
-
-            }
-
-          } else {
-
-            out_var <- d[[c]]
-
-          }
-
-          return(out_var)
-
-        })
-
-        names(d_prime) <- names(d)
-
-        d_prime
-
-      })
-
-
-
-      # check all outcomes
-
-
-
-    }
-
+    norm <- lapply(data, .normalize_responses, cols=resp_cols,
+                   true_bounds=true_bounds)
+    data <- lapply(norm, function(n) n$data)
+    bounds <- norm[[1]]$bounds
 
   } else {
 
-    if(length(dv)==1) {
-
-      dv_pos <- which(names(data)==dv)
-
-      if(!(all(data[[dv_pos]] >= 0 & data[[dv_pos]] <= 1,na.rm=T))) {
-
-        data[[dv_pos]] <- normalize(data[[dv_pos]],true_bounds=true_bounds)
-
-      } else {
-
-        attr(data[[dv_pos]], "upper_bound") <- 1
-        attr(data[[dv_pos]], "lower_bound") <- 0
-
-      }
-
-    } else {
-
-      # multivariate adjustment necessary
-
-      dv_pos <- sapply(dv, function(d) {
-
-        which(names(data)==d)
-
-      })
-
-      # check all outcomes
-
-      d_prime <- lapply(1:length(data), function(c) {
-
-        if(c %in% dv_pos) {
-
-          if(is.null(formula$forms[[which(dv_pos==c)]]$family)) {
-
-            if(!(all(data[[c]] >= 0 & data[[c]] <= 1,na.rm=T))) {
-
-              out_var <- normalize(data[[c]],true_bounds=true_bounds)
-
-            } else {
-
-              out_var <- data[[c]]
-
-              attr(out_var, "upper_bound") <- 1
-              attr(out_var, "lower_bound") <- 0
-
-            }
-          } else {
-
-            out_var <- data[[c]]
-
-          }
-
-        } else {
-
-          out_var <- data[[c]]
-
-        }
-
-        return(out_var)
-
-      })
-
-      names(d_prime) <- names(data)
-
-      data <- d_prime
-
-    }
-
-
+    norm <- .normalize_responses(data, resp_cols, true_bounds=true_bounds)
+    data <- norm$data
+    bounds <- norm$bounds
 
   }
 
-  # get ordered beta regression definition
+  # family and priors. For multivariate models, brms applies `family` only to
+  # responses without a family of their own, so mixed families need no
+  # special handling.
 
+  family <- .ordbeta_family()
 
-  sep_fam <- F
-  suffix <- ""
+  if(!is.null(manual_prior)) {
 
+    priors <- manual_prior
 
-  if('mvbrmsformula' %in% class(formula)) {
-    # update formula objects with model families if they
-    # are distinct families
+  } else {
 
-    suffix <- paste0("_",names(all_fam_types))
+    priors <- .build_ordbeta_priors(
+      formula,
+      data=if(use_brm_multiple) data[[1]] else data,
+      family=family,
+      coef_prior=c(coef_prior_mean, coef_prior_SD),
+      intercept_prior=.fill_prior_pair(intercept_prior_mean, intercept_prior_SD,
+                                       coef_prior_mean, coef_prior_SD),
+      phi_prior=phi_prior,
+      phi_coef_prior=c(phi_coef_prior_mean, phi_coef_prior_SD),
+      phi_intercept_prior=.fill_prior_pair(phi_intercept_prior_mean,
+                                           phi_intercept_prior_SD,
+                                           phi_coef_prior_mean,
+                                           phi_coef_prior_SD),
+      dirichlet_prior_num=dirichlet_prior)
 
-    sep_fam <- (sum(sapply(all_fam_types, function(a) !is.null(a)))>0)
+    if(!is.null(extra_prior)) {
 
-    if(sep_fam) {
-
-      need_resp <- formula$resp[sapply(all_fam_types, is.null)]
-
-    }
-
-  #   if(any(!sapply(all_fam_types, is.null))) {
-  #
-  #     sep_fam <- T
-  #     need_resp <- formula$resp[sapply(all_fam_types, is.null)]
-  #     suffix <-
-  #   } else {
-  #     suffix <- ""
-  #   }
-  # } else {
-  #
-  }
-
-  # determine if intercept prior should be specified
-
-
-
-
-# Define model ------------------------------------------------------------
-
-
-
-  ordbeta_mod <- .load_ordbetareg(beta_prior=c(coef_prior_mean,
-                                               coef_prior_SD),
-                                  intercept_prior=c(intercept_prior_mean,
-                                                    intercept_prior_SD),
-                                  phireg_beta_prior = c(phi_coef_prior_mean,
-                                                        phi_coef_prior_SD),
-                                  phireg_intercept_prior=c(phi_intercept_prior_mean,
-                                                           phi_intercept_prior_SD),
-                                  dirichlet_prior_num=dirichlet_prior,
-                                  phi_reg=phi_reg,
-                                  phi_prior=phi_prior,
-                                  extra_prior=extra_prior,
-                                  suffix=suffix,
-                                  formula=formula,
-                                  manual_prior=manual_prior)
-
-  if('mvbrmsformula' %in% class(formula)) {
-    # update formula objects with model families if they
-    # are distinct families
-
-    if(sep_fam) {
-      formula$forms <- lapply(formula$forms, function(var) {
-
-        if(!is.null(var$family)) {
-
-          return(var)
-
-        } else {
-
-          # add in all ordbetareg details here
-
-          var <- bf(var$formula,
-                    family=ordbeta_mod$family)
-
-        }
-
-      })
-
-      # remove any ordbetareg priors for diff families
-
-      all_fam_types <- ! (sapply(all_fam_types, is.null))
-
-      ordbeta_mod$priors <- filter(ordbeta_mod$priors, !(grepl(x=class,
-                                                               pattern="cutzero|cutone|phi") & all_fam_types[resp]))
-
-      # get the outcome we need to change the priors
-
-      #ordbeta_mod$priors$resp <- c(need_resp,need_resp,"",need_resp)
-
+      priors <- .override_priors(priors, extra_prior)
 
     }
 
   }
-
 
 # Fit model ---------------------------------------------------------------
 
-  if(use_brm_multiple) {
+  if(return_stancode) {
 
-      if(sep_fam) {
+    fit_func <- make_stancode
 
-        out_obj <- fit_func(formula=formula, data=data,
-                     stanvars=ordbeta_mod$stanvars,
-                     prior=ordbeta_mod$priors,
-                     init=init,
-                     ...)
+  } else if(use_brm_multiple) {
 
-      } else {
-
-        out_obj <- fit_func(formula=formula, data=data,
-                     stanvars=ordbeta_mod$stanvars,
-                     family=ordbeta_mod$family,
-                     prior=ordbeta_mod$priors,
-                     init=init,
-                     ...)
-
-
-      }
+    fit_func <- brm_multiple
 
   } else {
 
-      if(sep_fam) {
-
-        out_obj <- fit_func(formula=formula, data=data,
-            stanvars=ordbeta_mod$stanvars,
-            prior=ordbeta_mod$priors,
-            init=init,
-            ...)
-
-
-      } else {
-
-        out_obj <- fit_func(formula=formula, data=data,
-            stanvars=ordbeta_mod$stanvars,
-            family=ordbeta_mod$family,
-            prior=ordbeta_mod$priors,
-            init=init,
-            ...)
-
-
-      }
+    fit_func <- brm
 
   }
 
-    # just return code
+  out_obj <- fit_func(formula=formula, data=data,
+                      family=family,
+                      stanvars=.ordbeta_stanvars(),
+                      prior=priors,
+                      init=init,
+                      ...)
 
-    if(return_stancode) return(out_obj)
+  # just return code
 
-    class(out_obj) <- c(class(out_obj),"ordbetareg")
+  if(return_stancode) return(out_obj)
 
-    if(length(dv)==1 && ! use_brm_multiple) {
+  mv <- inherits(formula, "mvbrmsformula")
 
-      out_obj$upper_bound <- attr(data[[dv_pos]],'upper_bound')
-      out_obj$lower_bound <- attr(data[[dv_pos]],'lower_bound')
-
-    } else {
-
-      # multivariate adjustment necessary
-
-      if(use_brm_multiple) {
-
-        if(length(dv)==1) {
-
-          # one DV, multiple datasets
-
-          out_obj$upper_bound <- attr(data[[1]][[dv_pos]],'upper_bound')
-          out_obj$lower_bound <- attr(data[[1]][[dv_pos]],'lower_bound')
-
-
-        } else {
-
-          # multiple DVs, multiple datasets
-
-          out_obj$upper_bound <- lapply(dv_pos, function(c) {
-            return(attr(data[[1]][[c]], 'upper_bound'))
-          })
-
-          out_obj$lower_bound <- lapply(dv_pos, function(c) {
-            return(attr(data[[1]][[c]], 'lower_bound'))
-          })
-
-
-        }
-
-      } else {
-
-        # just multiple DVs, not multiple datasets
-
-        out_obj$upper_bound <- lapply(dv_pos, function(c) {
-          return(attr(data[[c]], 'upper_bound'))
-        })
-
-        out_obj$lower_bound <- lapply(dv_pos, function(c) {
-          return(attr(data[[c]], 'lower_bound'))
-        })
-
-      }
-
-
-
-    }
-
-    return(out_obj)
-
-}
-
-
-#' Internal function for calculating expected values of
-#' Discrete end points of the scale
-#' @noRd
-.posterior_epred_ordbeta <- function(draws,component="all") {
-
-  cutzero <- brms::get_dpar(draws, "cutzero")
-  cutone <- brms::get_dpar(draws, "cutone")
-
-  mu <- brms::get_dpar(draws, "mu")
-
-  thresh1 <- cutzero
-  thresh2 <- cutzero + exp(cutone)
-
-  low <- 1 - plogis(mu - thresh1)
-  middle <- plogis(mu-thresh1) - plogis(mu - thresh2)
-  high <- plogis(mu - thresh2)
-
-  # return different measures depending on component of output desired
-  # expected value for entire distribution, expected value for
-  # continuous responses, expected value for low values (low end of scale),
-  # expected value for high values (top end of scale)
-
-  if(component=="all") {
-    return(low*0 + middle*plogis(mu) + high)
-  } else if(component=="bottom") {
-
-    return(low)
-
-  } else if(component=="continuous") {
-
-    return(middle)
-
-  } else if(component=="top") {
-
-    return(high)
-
+  # brm_multiple(combine = FALSE) returns one fit per dataset, each normalized
+  # with its own bounds
+  if(use_brm_multiple && !brms::is.brmsfit(out_obj)) {
+    return(Map(.add_ordbeta_bounds, out_obj, lapply(norm, function(n) n$bounds),
+               MoreArgs=list(mv=mv)))
   }
 
+  fit <- .add_ordbeta_bounds(out_obj, bounds, mv)
 
+  if(use_brm_multiple) fit else .set_data_name(fit, data_expr)
 
 }
 
-#' Internal Function to Add Ordered Beta Regression Family
+#' Fit a composition model (family "ordered_dirichlet" or "zadr")
 #'
-#' Not exported.
-#' @importFrom brms custom_family stanvar set_prior posterior_predict
+#' Called by ordbetareg() with its arguments already resolved.
 #' @noRd
-.load_ordbetareg <- function(beta_prior=NULL,
-                             intercept_prior=NULL,
-                             phi_reg=NULL,
-                             phireg_beta_prior=NULL,
-                             phireg_intercept_prior=NULL,
-                             dirichlet_prior_num=NULL,
-                             phi_prior=NULL,
-                             extra_prior=NULL,
-                             manual_prior=NULL,
-                             suffix="",
-                             formula=NULL) {
+.fit_composition <- function(formula, data, family, use_brm_multiple,
+                             true_bounds, coef_prior, intercept_prior,
+                             phi_prior, phi_coef_prior, phi_intercept_prior,
+                             pattern_alpha, default_pattern_alpha=FALSE,
+                             extra_prior, manual_prior, init,
+                             return_stancode, ...) {
 
-  # custom family
-
-  ord_beta_reg <- custom_family("ord_beta_reg",
-                                dpars=c("mu","phi","cutzero","cutone"),
-                                links=c("identity","log","identity","identity"),
-                                lb=c(NA,0,NA,NA),
-                                type="real")
-
-  # stan code for density of the model
-
-  stan_funs <- "
-
-    real ord_beta_reg_lpdf(real y, real mu, real phi, real cutzero, real cutone) {
-
-    vector[2] thresh;
-    thresh[1] = cutzero;
-    thresh[2] = cutzero + exp(cutone);
-
-  if(y==0) {
-      return log1m_inv_logit(mu - thresh[1]);
-    } else if(y==1) {
-      return log_inv_logit(mu  - thresh[2]);
-    } else {
-      return log_diff_exp(log_inv_logit(mu   - thresh[1]), log_inv_logit(mu - thresh[2])) +
-                beta_lpdf(y|exp(log_inv_logit(mu) + log(phi)),exp(log1m_inv_logit(mu) + log(phi)));
-    }
-  }"
-
-  stanvars <- stanvar(scode=stan_funs,block="functions")
-
-  # For pulling posterior predictions
-
-  posterior_predict_ord_beta_reg <- function(i, draws, ...) {
-
-    get_args <- list(...)
-
-    if(!is.null(get_args$ntrys) && get_args$ntrys>5) {
-
-      type <- "continuous"
-
-    } else {
-
-      type <- "combined"
-
-    }
-
-    mu <- brms::get_dpar(draws, "mu", i = i)
-    phi <- brms::get_dpar(draws, "phi", i = i)
-    cutzero <- brms::get_dpar(draws, "cutzero", i = i)
-    cutone <- brms::get_dpar(draws, "cutone", i = i)
-    N <- draws$ndraws
-
-    thresh1 <- cutzero
-    thresh2 <- cutzero + exp(cutone)
-
-    pr_y0 <- 1 - plogis(mu - thresh1)
-    pr_y1 <- plogis(mu - thresh2)
-    pr_cont <- plogis(mu-thresh1) - plogis(mu - thresh2)
-    out_beta <- rbeta(n=N,plogis(mu)*phi,(1-plogis(mu))*phi)
-
-    # now determine which one we get for each observation
-    outcomes <- sapply(1:N, function(i) {
-      sample(1:3,size=1,prob=c(pr_y0[i],pr_cont[i],pr_y1[i]))
-    })
-
-    if(type=="combined") {
-
-        final_out <- sapply(1:length(outcomes),function(i) {
-          if(outcomes[i]==1) {
-            return(0)
-          } else if(outcomes[i]==2) {
-            return(out_beta[i])
-          } else {
-            return(1)
-          }
-        })
-
-      } else if (type=="continuous") {
-
-        final_out <- out_beta
-
-    }
-
-    final_out
-
+  if(!exists("is_simplex", envir=asNamespace("brms"), inherits=FALSE)) {
+    stop("Composition models need a version of brms with simplex responses ",
+         "(2.17.0 or later).", call.=FALSE)
   }
 
-  # for calculating marginal effects/conditional expectations
-
-  posterior_epred_ord_beta_reg<- function(draws,component="all") {
-
-    cutzero <- brms::get_dpar(draws, "cutzero")
-    cutone <- brms::get_dpar(draws, "cutone")
-
-    mu <- brms::get_dpar(draws, "mu")
-
-    thresh1 <- cutzero
-    thresh2 <- cutzero + exp(cutone)
-
-    low <- 1 - plogis(mu - thresh1)
-    middle <- plogis(mu-thresh1) - plogis(mu - thresh2)
-    high <- plogis(mu - thresh2)
-
-    # return different measures depending on type of output desired
-    # expected value for entire distribution, expected value for
-    # continuous responses, expected value for low values (low end of scale),
-    # expected value for high values (top end of scale)
-
-    if(component=="all") {
-      return(low*0 + middle*plogis(mu) + high)
-    } else if(component=="bottom") {
-
-      return(low)
-
-    } else if(component=="continuous") {
-
-      return(middle)
-
-    } else if(component=="top") {
-
-      return(high)
-
-    }
-
-
-
+  if(inherits(formula, "mvbrmsformula")) {
+    stop("Composition models cannot be part of a multivariate model.",
+         call.=FALSE)
   }
 
-  # for calcuating LOO and Bayes Factors
-
-  log_lik_ord_beta_reg <- function(i, draws) {
-
-    mu <- brms::get_dpar(draws, "mu", i = i)
-    phi <- brms::get_dpar(draws, "phi", i = i)
-    y <- draws$data$Y[i]
-    cutzero <- brms::get_dpar(draws, "cutzero", i = i)
-    cutone <- brms::get_dpar(draws, "cutone", i = i)
-
-    thresh1 <- cutzero
-    thresh2 <- cutzero + exp(cutone)
-
-    if(y==0) {
-      out <- log(1 - plogis(mu - thresh1))
-    } else if(y==1) {
-      out <- log(plogis(mu - thresh2))
-    } else {
-      out <- log(plogis(mu-thresh1) - plogis(mu - thresh2)) + dbeta(y,plogis(mu)*phi,(1-plogis(mu))*phi,log=T)
-    }
-
-    out
-
+  if(isTRUE(attr(formula$formula, "nl"))) {
+    stop("Composition models do not support non-linear formulas.", call.=FALSE)
   }
 
-  ###### Code declaring induced dirichlet prior ####
-  # code from Michael Betancourt/Staffan Betner
-  # discussion here: https://discourse.mc-stan.org/t/dirichlet-prior-on-ordinal-regression-cutpoints-in-brms/20640
-  dirichlet_prior <- "
-  real induced_dirichlet_lpdf(real nocut, vector alpha, real phi, int cutnum, real cut1, real cut2) {
-    int K = num_elements(alpha);
-    vector[K-1] c = [cut1, cut1 + exp(cut2)]';
-    vector[K - 1] sigma = inv_logit(phi - c);
-    vector[K] p;
-    matrix[K, K] J = rep_matrix(0, K, K);
-
-    if(cutnum==1) {
-
-    // Induced ordinal probabilities
-    p[1] = 1 - sigma[1];
-    for (k in 2:(K - 1))
-      p[k] = sigma[k - 1] - sigma[k];
-    p[K] = sigma[K - 1];
-
-    // Baseline column of Jacobian
-    for (k in 1:K) J[k, 1] = 1;
-
-    // Diagonal entries of Jacobian
-    for (k in 2:K) {
-      real rho = sigma[k - 1] * (1 - sigma[k - 1]);
-      J[k, k] = - rho;
-      J[k - 1, k] = rho;
-    }
-
-    // divide in half for the two cutpoints
-
-    // don't forget the ordered transformation
-
-      return   dirichlet_lpdf(p | alpha)
-           + log_determinant(J) + cut2;
-
-    } else {
-
-      return(0);
-
-    }
-
-
+  if(!is.null(true_bounds)) {
+    warning("`true_bounds` is ignored for composition models: the shares ",
+            "already lie between 0 and 1.", call.=FALSE)
   }
 
-  real induced_dirichlet_rng(vector alpha, real phi, int cutnum, real cut1, real cut2) {
-
-    int K = num_elements(alpha);
-    vector[K] p;
-    vector[K-1] cutpoints;
-
-    // need to reverse the steps
-    // first get the dirichlet probabilities conditional on alpha
-
-    p = dirichlet_rng(alpha);
-
-    // then do the *reverse* transformation to get cutpoints
-
-    for(k in 1:(K-1)) {
-
-       if(k==1) {
-
-          cutpoints[k] = phi - logit(1 - p[k]);
-
-       } else {
-
-          cutpoints[k] = phi - logit(inv_logit(phi - cutpoints[k-1]) - p[k]);
-
-       }
-
-    }
-
-    return  cutpoints[cutnum];
+  datasets <- if(use_brm_multiple) data else list(data)
+  cats <- lapply(datasets, function(d) {
+    .check_composition(.composition_response(formula, d), family)
+  })
+  if(length(unique(cats)) > 1) {
+    stop("Every imputed dataset must have the same composition categories.",
+         call.=FALSE)
   }
-"
-  dirichlet_prior_stanvar <- stanvar(scode = dirichlet_prior, block = "functions")
+  cats <- cats[[1]]
+  K <- length(cats)
 
-  # stanvar(scode = "ordered[2] thresh;
-  #             thresh[1] = cutzero;
-  #             thresh[2] = cutzero+exp(cutone);",
-  #         block = "tparameters") -> # there might be a better way to specify this
-  #   dirichlet_prior_ordbeta_stanvar
+  if(family == "zadr") {
+    B <- 2^K - 1
+    if(!is.numeric(pattern_alpha) || any(pattern_alpha <= 0) ||
+       !length(pattern_alpha) %in% c(1, B)) {
+      stop("For family = \"zadr\", `dirichlet_prior` is the concentration of ",
+           "the Dirichlet prior on the ", B, " pattern probabilities: one ",
+           "positive number, or ", B, " of them.", call.=FALSE)
+    }
+    if(default_pattern_alpha && K > 3) {
+      warning("With family = \"zadr\" and ", K, " categories, the default ",
+              "`dirichlet_prior = 1` adds one imaginary observation to each ",
+              "of the ", B, " patterns of zeros: ", B, " in all, against ",
+              nrow(datasets[[1]]), " rows of data. This prior expects most ",
+              "patterns to occur and pulls each category's rate of zeros ",
+              "toward one half. If a few patterns dominate, try a smaller ",
+              "value such as 0.1 and compare the fits with loo(). Set ",
+              "`dirichlet_prior` to silence this warning.", call.=FALSE)
+    }
+  }
 
-  stanvars <- stanvars + dirichlet_prior_stanvar
+  fam <- .composition_family(family, K)
 
-  # Feel free to add any other priors / change the priors on b,
-  # which represent regression coefficients on the logit
-  # scale
+  if(family == "ordered_dirichlet" && identical(init, "0")) {
+    # with every threshold at 0 only the leading category can be present, so
+    # an observation with two nonzero shares would have probability 0; start
+    # the thresholds at 1 instead (the other parameters start at random)
+    chains <- list(...)$chains
+    if(is.null(chains)) chains <- 4
+    init <- replicate(max(chains, 1),
+                      as.list(stats::setNames(rep(1, K), .od_cut_names(K))),
+                      simplify=FALSE)
+  }
 
-# Set priors --------------------------------------------------------------
+  if(!is.null(manual_prior)) {
 
-  if(length(suffix)>1) {
-
-    # multiple outcomes
-
-    cutzero <- paste0("cutzero",suffix)
-    cutone <- paste0("cutone",suffix)
-
-    priors <- set_prior(paste0("induced_dirichlet([",paste0(dirichlet_prior_num,
-                                                            collapse=","),"]', 0, 1,", cutzero[1],",", cutone[1],")"),
-                        class="cutzero",resp=substring(suffix[1],2)) +
-      set_prior(paste0("induced_dirichlet([",paste0(dirichlet_prior_num,
-                                                    collapse=","),"]', 0, 2,", cutzero[1],",", cutone[1],")"),
-                class="cutone",resp=substring(suffix[1],2)) +
-      set_prior(paste0("normal(",beta_prior[1],",",beta_prior[2],")"),class="b",resp=substring(suffix[1],2)) +
-      set_prior(paste0("exponential(",phi_prior,")"),class="phi",resp=substring(suffix[1],2)) +
-      set_prior(paste0("induced_dirichlet([",paste0(dirichlet_prior_num,
-                                                    collapse=","),"]', 0, 1,", cutzero[2],",", cutone[2],")"),
-                class="cutzero",resp=substring(suffix[2],2)) +
-      set_prior(paste0("induced_dirichlet([",paste0(dirichlet_prior_num,
-                                                    collapse=","),"]', 0, 2,", cutzero[2],",", cutone[2],")"),
-                class="cutone",resp=substring(suffix[2],2)) +
-      set_prior(paste0("normal(",beta_prior[1],",",beta_prior[2],")"),class="b",resp=substring(suffix[2],2)) +
-      set_prior(paste0("exponential(",phi_prior,")"),class="phi",resp=substring(suffix[2],2))
+    priors <- manual_prior
 
   } else {
 
+    priors <- .build_composition_priors(
+      formula, data=datasets[[1]], family=fam, family_name=family,
+      coef_prior=coef_prior, intercept_prior=intercept_prior,
+      phi_prior=phi_prior, phi_coef_prior=phi_coef_prior,
+      phi_intercept_prior=phi_intercept_prior, pattern_alpha=pattern_alpha)
 
-    cutzero <- paste0("cutzero",suffix)
-    cutone <- paste0("cutone",suffix)
+    if(!is.null(extra_prior)) {
 
-    priors <- set_prior(paste0("induced_dirichlet([",paste0(dirichlet_prior_num,
-                                                            collapse=","),"]', 0, 1,", cutzero,",", cutone,")"),
-                        class="cutzero") +
-      set_prior(paste0("induced_dirichlet([",paste0(dirichlet_prior_num,
-                                                    collapse=","),"]', 0, 2,", cutzero,",", cutone,")"),
-                class="cutone")
-
-    # only do phi reg priors for univariate models
-
-    if(phi_reg=='both') {
-
-      priors <- priors + set_prior(paste0("normal(",beta_prior[1],",",beta_prior[2],")"),class="b") +
-        set_prior(paste0("normal(",phireg_beta_prior[1],",",phireg_beta_prior[2],")"),class="b",dpar="phi")
-
-    } else if(phi_reg=='none') {
-
-      priors <- priors + set_prior(paste0("exponential(",phi_prior,")"),class="phi") +
-        set_prior(paste0("normal(",beta_prior[1],",",beta_prior[2],")"),class="b")
-
-    } else if(phi_reg=='only') {
-
-      priors <- priors + set_prior(paste0("normal(",phireg_beta_prior[1],",",phireg_beta_prior[2],")"),class="b",dpar="phi")
+      priors <- .override_priors(priors, extra_prior)
 
     }
 
   }
 
-
-
-  if(!is.null(extra_prior)) {
-
-    priors <- priors + extra_prior
-
+  fit_func <- if(return_stancode) {
+    make_stancode
+  } else if(use_brm_multiple) {
+    brm_multiple
+  } else {
+    brm
   }
 
-  if(!is.null(intercept_prior)) {
+  out_obj <- fit_func(formula=formula, data=data, family=fam,
+                      stanvars=.composition_stanvars(family, K),
+                      prior=priors, init=init, ...)
 
-    # different priors with/without centering
+  if(return_stancode) return(out_obj)
 
-    if(is.null(attr(formula$formula, "center")) || attr(formula$formula, "center")) {
-
-      priors <- priors + set_prior(paste0("normal(",intercept_prior[1],",",intercept_prior[2],")"),
-                                   class="Intercept")
-
-    } else {
-
-      priors <- priors + set_prior(paste0("normal(",intercept_prior[1],",",intercept_prior[2],")"),
-                                   coef="Intercept",class="b")
-
-    }
-
+  mark <- function(fit) {
+    class(fit) <- c(class(fit), "ordbetareg")
+    fit
   }
 
-  if(!is.null(phireg_intercept_prior) && phi_reg %in% c("only","both")) {
-
-    if(attr(formula$formula, "center")) {
-
-        priors<- priors + set_prior(paste0("normal(",phireg_intercept_prior[1],",",phireg_intercept_prior[2],")"),
-                                               class="Intercept",dpar="phi")
-    } else {
-
-      priors<- priors + set_prior(paste0("normal(",phireg_intercept_prior[1],",",phireg_intercept_prior[2],")"),
-                                  class="Intercept",
-                                  dpar="phi")
-
-    }
-
+  if(use_brm_multiple && !brms::is.brmsfit(out_obj)) {
+    return(lapply(out_obj, mark))
   }
 
-  # for people who want to roll their own
+  mark(out_obj)
 
-  if(!is.null(manual_prior)) priors <- manual_prior
+}
 
-  return(list(priors=priors,
-              stanvars=stanvars,
-              log_lik=log_lik_ord_beta_reg,
-              posterior_epred=posterior_epred_ord_beta_reg,
-              stan_funs=stan_funs,
-              family=ord_beta_reg))
+#' Record the name of the user's data in a fit
+#'
+#' ordbetareg() passes its own argument to brm() as `data = data`, so brms
+#' would record the name "data" for every fit: summary() would print
+#' "Data: data", and packages that look the data up by name, such as insight
+#' and marginaleffects, would find the wrong object (usually utils::data()) and
+#' fall back to the model frame with a warning. This records what the user
+#' passed instead, the way brm() does. Fits from brm_multiple() are left alone:
+#' their data are a list of data frames, which those packages cannot use.
+#' @param data_expr The unevaluated `data` argument of ordbetareg().
+#' @noRd
+.set_data_name <- function(fit, data_expr) {
 
+  if(brms::is.brmsfit(fit)) {
+    attr(fit$data, "data_name") <- substr(paste(deparse(data_expr), collapse=""),
+                                          1, 50)
+  }
 
+  fit
+
+}
+
+#' Mark a fit as an ordbetareg model and store the bounds of its responses
+#'
+#' The bounds reverse the normalization to 0-1: scalars for one response,
+#' lists named by brms response name for multivariate models.
+#' @noRd
+.add_ordbeta_bounds <- function(fit, bounds, mv) {
+
+  class(fit) <- c(class(fit), "ordbetareg")
+
+  if(mv) {
+    fit$upper_bound <- lapply(bounds, function(b) b$upper)
+    fit$lower_bound <- lapply(bounds, function(b) b$lower)
+  } else {
+    fit$upper_bound <- bounds[[1]]$upper
+    fit$lower_bound <- bounds[[1]]$lower
+  }
+
+  fit
+
+}
+
+#' Add user priors, replacing any package default for the same parameter
+#' @noRd
+.override_priors <- function(priors, extra_prior) {
+  key <- function(p) paste(p$class, p$coef, p$group, p$resp, p$dpar, p$nlpar,
+                           sep = "\r")
+  keep <- !(key(priors) %in% key(extra_prior))
+  if(!any(keep)) return(extra_prior)
+  priors[keep, ] + extra_prior
 }
 
 # extract special information of families
@@ -1753,12 +1334,12 @@ get_predict.brmsfit <- function(model,
 #'
 #' # use function to calculate probability of bottom end of scale
 #'
-#' pr_0s <- posterior_epred_ordbeta(ord_fit_mean,component="top")
+#' pr_0s <- posterior_epred_ordbeta(ord_fit_mean,component="bottom")
 #'
 #' # use function to calculate probability of continuous /
 #' # beta-distributed part of scale
 #'
-#' pr_beta <- posterior_epred_ordbeta(ord_fit_mean,component="top")
+#' pr_beta <- posterior_epred_ordbeta(ord_fit_mean,component="continuous")
 #'
 #' @export
 posterior_epred_ordbeta.brmsfit <- function(object, component="all",
@@ -1772,6 +1353,7 @@ posterior_epred_ordbeta.brmsfit <- function(object, component="all",
     re_formula <- re.form
   }
   contains_draws(object)
+  .stop_if_composition(object)
   object <- restructure(object)
   prep <- prepare_predictions(object, newdata = newdata, re_formula = re_formula,
                               resp = resp, ndraws = ndraws, draw_ids = draw_ids, check_response = FALSE,
@@ -1940,7 +1522,7 @@ posterior_epred_ordbeta_prep <- function(object, dpar, nlpar, sort,
       } else {
 
         # use custom function for end points of scale
-        out <- .posterior_epred_ordbeta(object,component=component)
+        out <- .ordbeta_epred(object, component = component)
       }
     } else {
       # return results on the linear scale

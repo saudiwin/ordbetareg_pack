@@ -80,3 +80,82 @@ normalize <- function(outcome,true_bounds=NULL) {
 
 
 }
+
+#' Data columns of the ordered beta responses
+#'
+#' @return A character vector of column names, named by brms response name
+#'   (`""` for a univariate model).
+#' @noRd
+.response_columns <- function(formula) {
+  forms <- .ordbeta_forms(formula)
+  cols <- vapply(forms, function(f) all.vars(f$formula)[1], character(1))
+  names(cols) <- if (inherits(formula, "mvbrmsformula")) names(forms) else ""
+  cols
+}
+
+#' Normalize every ordered beta response in a data frame to the 0-1 interval
+#'
+#' @param true_bounds `NULL`, one `c(lower, upper)` used for every response,
+#'   or a list of them named by column.
+#' @return A list with the updated `data` and the `bounds` of each response,
+#'   named like `cols`.
+#' @noRd
+.normalize_responses <- function(data, cols, true_bounds = NULL) {
+  missing_cols <- setdiff(cols, names(data))
+  if (length(missing_cols)) {
+    stop("Response variable(s) not found in the data: ",
+         paste(missing_cols, collapse = ", "), call. = FALSE)
+  }
+  bounds <- vector("list", length(cols))
+  names(bounds) <- names(cols)
+  for (k in seq_along(cols)) {
+    col <- cols[[k]]
+    tb <- if (is.list(true_bounds)) true_bounds[[col]] else true_bounds
+    y <- data[[col]]
+    if (!all(y >= 0 & y <= 1, na.rm = TRUE)) {
+      y <- normalize(y, true_bounds = tb)
+    } else {
+      attr(y, "lower_bound") <- 0
+      attr(y, "upper_bound") <- 1
+    }
+    data[[col]] <- y
+    bounds[[k]] <- list(lower = attr(y, "lower_bound"),
+                        upper = attr(y, "upper_bound"))
+  }
+  list(data = data, bounds = bounds)
+}
+
+#' Resolve the `dv` argument of the plotting functions
+#'
+#' Accepts either the data column name (e.g. `Y_2`) or the brms response name
+#' (e.g. `Y2`, which brms derives by removing `_` and `.`).
+#' @return A list with `resp` (for brms' `resp` argument), `col` (the column
+#'   in `model$data`) and `key` (the name used in `model$lower_bound` and
+#'   `model$upper_bound`; `NULL` for univariate models).
+#' @noRd
+.resolve_dv <- function(model, dv = NULL) {
+  .stop_if_composition(model)
+  if (!inherits(model$formula, "mvbrmsformula")) {
+    return(list(resp = NULL, col = names(model$data)[1], key = NULL))
+  }
+  cols <- .response_columns(model$formula)
+  if (is.null(dv)) {
+    if (length(cols) == 1) {
+      return(list(resp = names(cols), col = cols[[1]], key = names(cols)))
+    }
+    stop("This model has several ordered beta responses; set `dv` to one of: ",
+         paste(cols, collapse = ", "), call. = FALSE)
+  }
+  resp <- if (dv %in% names(cols)) dv else names(cols)[match(dv, cols)]
+  if (is.na(resp)) {
+    stop("`dv` must name an ordered beta response in the model: ",
+         paste(cols, collapse = ", "), call. = FALSE)
+  }
+  list(resp = resp, col = cols[[resp]], key = resp)
+}
+
+#' Response bound for a resolved dv
+#' @noRd
+.dv_bound <- function(bound, d) {
+  if (is.null(d$key)) bound else bound[[d$key]]
+}

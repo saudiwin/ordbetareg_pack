@@ -9,7 +9,8 @@ test_package.R
 ^cran-comments\.md$
 prop_modeling_version.R
 calc_pry1.R
-test
+^test$
+^test_
 test.stan
 test2.stan
 ols_ordbeta_compare.png
@@ -39,3 +40,13 @@ screen1.png
 screen2.png
 styles.css
 tshirt_coffe.png
+^dev$
+^vignettes/.*\.orig$
+^data/lter_cover_simplify$
+^coupled_ordered_dirichlet\.stan$
+^fit_coupled_ordered_dirichlet\.R$
+^get_all_ordbetareg_downloads\.R$
+^joint_hurdle_ordered_dirichlet\.qmd$
+^ordered_dirichlet_.*\.(qmd|stan)$
+^parameter_recovery.*\.R$
+^zadr.*\.stan$

@@ -1,0 +1,1068 @@
+---
+title: "ordbetareg: fixing the eight open issues"
+subtitle: "Root causes, proposed patches and regression tests for #18, #21, #25, #32, #33, #34, #35 and #36"
+date: 2026-12-02
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-overflow: wrap
+    embed-resources: true
+---
+
+This document covers the eight issues open on
+[saudiwin/ordbetareg_pack](https://github.com/saudiwin/ordbetareg_pack/issues)
+on 2 December 2026. For each one it gives the confirmed root cause, a proposed
+patch and the regression tests to add.
+
+All root causes were reproduced against repo HEAD (`278d265`) with
+R 4.6.1 and brms 2.23.1. The prior fixes were checked by generating the Stan code
+for every case in the issues and parsing it with `stanc`. No models were
+sampled. Code blocks here are not evaluated when the document renders. Line
+references point to `278d265`.
+
+::: {.callout-note}
+## Status: implemented in the working tree (version 0.8.0.9000)
+
+All eight issues and the bugs in the appendix are fixed, along the lines below,
+with these decisions:
+
+- **Default intercept prior:** behavior changed, not just the docs. Centered
+  intercepts (the brms default) get an explicit `student_t(3, 0, 2.5)` (see
+  @sec-default-intercept). A non-centered intercept (`center = FALSE` or
+  `0 + Intercept`) is a coefficient in brms and keeps the coefficient prior, as
+  in 0.8: its scale depends on how the predictors are scaled. Centering the data
+  yourself changes nothing, since brms subtracts the predictor means internally.
+- **`phi_reg`:** ignored with a deprecation message.
+- **Refreshing old fits:** besides `refresh_ordbeta()`, the package's own
+  functions catch a failed call on an old fit, refresh it and retry once.
+- **#34:** implemented in the package rather than left to a contributor PR,
+  with the requested changes applied and Magnus Johansson credited. The
+  discrete-panel caption now reads "ppc_ordbeta_calibration() is a more robust
+  measure of fit than this plot on its own."
+- **Distribution functions:** `dordbeta()`, `pordbeta()`, `qordbeta()` and
+  `rordbeta()` share helpers and document their formulas.
+
+Additional changes made during implementation:
+
+- `extra_prior` replaces a default prior for the same parameter instead of
+  erroring.
+- `true_bounds` accepts a list per response.
+- `.Rbuildignore` had a bare `test` pattern that kept `tests/` out of
+  `R CMD check`; it is now anchored.
+:::
+
+# Summary and order of work
+
+| Order | Issue | Symptom | Root cause | Fix |
+|:-:|---|---|---|---|
+| 1 | [#36](https://github.com/saudiwin/ordbetareg_pack/issues/36) | `posterior_predict()` and `pp_check_ordbeta()` error | brms 2.23 calls family methods by argument name (`prep =`); ours names it `draws` | Rename; register methods as forwarders; `refresh_ordbeta()` for existing fits |
+| 2 | [#32](https://github.com/saudiwin/ordbetareg_pack/issues/32) | `intercept_prior_SD` alone gives `normal(10, NA)` | `c(NULL, 10)` collapses to length 1 | Fill each half from the coefficient prior |
+| 3 | [#25](https://github.com/saudiwin/ordbetareg_pack/issues/25) | `argument is of length zero` | `attr(, "center")` is `NULL` unless `center=` is given | check the parameters brms creates; drop the phi branch |
+| 4 | [#35](https://github.com/saudiwin/ordbetareg_pack/issues/35) | `coef_prior_*` silently ignored | No `"intercepts"` branch for `phi_reg` | Build priors from the model's actual parameters |
+| 5 | [#21](https://github.com/saudiwin/ordbetareg_pack/issues/21) | Intercept-only model errors | `b` prior added when there is no `b` | Same as #35 |
+| 6 | [#18](https://github.com/saudiwin/ordbetareg_pack/issues/18) | Multivariate models | Priors hard-coded for two responses, `stats::filter`, response vs column names | Per-response prior loop, delete `sep_fam`, `.resolve_dv()` |
+| 7 | [#33](https://github.com/saudiwin/ordbetareg_pack/issues/33) | No CDF | Not implemented | `pordbeta()`, `qordbeta()`, `posterior_predict(output = "pit")` |
+| 8 | [#34](https://github.com/saudiwin/ordbetareg_pack/issues/34) | Proposal: calibration-based PPCs | Feature request | Accept a contributor PR once #36 and #33 have landed |
+
+: {tbl-colwidths="[6,8,24,30,32]"}
+
+**Suggested releases**
+
+- **0.8.1, as soon as possible: #36 only.** With brms ≥ 2.23, `posterior_predict()`
+  and `pp_check_ordbeta()` fail on every ordbetareg model, including the ones
+  bundled with the package. The release must also re-save the bundled models.
+- **0.9.0: #32, #25, #35, #21, #18 and #33.** The four prior issues share one
+  root cause and one rewrite. #18 reuses that rewrite's per-response loop.
+- **0.9.x: #34** from the contributor, built on #33 and #36.
+
+**The native brms family.** The comments on #18, #21, #25 and #32 point to the
+ordbeta family on the `saudiwin/brms` feature branch. That family is the
+long-term fix for most of these issues. The wrapper still needs patching:
+CRAN users are on it now, and models already fitted carry the wrapper's code
+with them (see #36).
+
+**Tests.** The repo has no `tests/` directory. Most regression tests below
+need only `return_stancode = TRUE`, which generates Stan code without
+compiling it, or the bundled fitted models. They run in seconds and are
+CRAN-safe. Set up with `usethis::use_testthat()`. The tests below share this
+fixture:
+
+```r
+# tests/testthat/helper-fixtures.R
+set.seed(1)
+d <- data.frame(y = runif(200), Y1 = runif(200), Y_2 = runif(200) * 10,
+                Y3 = runif(200), Yg = rnorm(200),
+                x = rnorm(200), z = rnorm(200), g = rep(1:10, 20))
+
+stancode <- function(...) {
+  suppressMessages(ordbetareg(data = d, return_stancode = TRUE, ...))
+}
+```
+
+# Issue #36: `posterior_predict()` fails with brms 2.23 {#sec-36}
+
+## What happens
+
+Reproduced on the bundled model:
+
+```r
+data("ord_fit_mean", package = "ordbetareg")
+posterior_predict(ord_fit_mean, ndraws = 5)
+#> Error in fun(i = i, prep = prep, ...) :
+#>   argument "draws" is missing, with no default
+pp_check_ordbeta(ord_fit_mean)     # same error
+log_lik(ord_fit_mean, ndraws = 5)  # works
+```
+
+## Root cause
+
+In brms 2.23.1 the dispatcher for custom families calls the family's method
+**by argument name**:
+
+```r
+# brms:::posterior_predict_custom (2.23.1), abridged
+fun <- custom_family_method(prep$family, "posterior_predict")
+if ("output" %in% names(formals(fun))) {
+  fun(i = i, prep = prep, output = output, p = p, ...)
+} else {
+  fun(i = i, prep = prep, ...)
+}
+```
+
+Our method is `posterior_predict_ord_beta_reg <- function(i, draws, ...)`
+([R/modeling.R:735](https://github.com/saudiwin/ordbetareg_pack/blob/278d265/R/modeling.R#L735)).
+`prep = prep` falls into `...` and `draws` is never matched. `log_lik_custom()`
+and `posterior_epred_custom()` still call positionally (`(i, prep)` and
+`(prep)`), which is why `loo()` and `log_lik()` still work.
+
+## Fitted models carry their own copy of the code
+
+`custom_family()` is called inside `.load_ordbetareg()` with the default
+`env = parent.frame()`. brms finds the methods by looking up
+`posterior_predict_ord_beta_reg` in that environment, and the environment is
+**serialized inside every fitted model**. As a result:
+
+- fixing the source fixes new fits only;
+- every model fit with ≤ 0.8 keeps the broken function. That includes the
+  bundled `ord_fit_mean`, `ord_fit_phi` and `fit_multivariate`, and any `.rds`
+  a user has saved;
+- each saved model also carries the rest of `.load_ordbetareg()`'s frame
+  (`formula`, the priors, the Stan strings and so on).
+
+The fix has three parts: move the implementations to the package level, store
+only thin forwarders in the family, and repair old fits.
+
+## Fix, step 1: package-level implementations
+
+Create a new file, `R/family.R`. The threshold math is currently copied into at
+least seven places (`.posterior_epred_ordbeta`,
+`posterior_epred_ord_beta_reg`, `posterior_predict_ord_beta_reg`,
+`log_lik_ord_beta_reg`, `.predict_ordbeta`, `dordbeta`, `rordbeta`). Put it in
+one place:
+
+```r
+# R/family.R
+
+# P(y = 0), P(y = 1), and beta shapes; mu is the linear predictor (logit scale)
+.ordbeta_parts <- function(mu, phi, cutzero, cutone) {
+  thresh1 <- cutzero
+  thresh2 <- cutzero + exp(cutone)
+  list(p0     = 1 - plogis(mu - thresh1),
+       p1     = plogis(mu - thresh2),
+       m      = plogis(mu),
+       shape1 = plogis(mu) * phi,
+       shape2 = (1 - plogis(mu)) * phi)
+}
+
+.ordbeta_dpars <- function(prep, i = NULL) {
+  .ordbeta_parts(mu      = brms::get_dpar(prep, "mu", i = i),
+                 phi     = brms::get_dpar(prep, "phi", i = i),
+                 cutzero = brms::get_dpar(prep, "cutzero", i = i),
+                 cutone  = brms::get_dpar(prep, "cutone", i = i))
+}
+
+.ordbeta_predict <- function(i, prep, ..., output = "random", p = NULL) {
+  dots <- list(...)
+  x <- .ordbeta_dpars(prep, i)
+  S <- prep$ndraws
+  switch(output,
+    random = {
+      y_beta <- rbeta(S, x$shape1, x$shape2)
+      # pp_check_ordbeta() asks for the continuous part only via ntrys > 5
+      if (isTRUE(dots$ntrys > 5)) return(y_beta)
+      u <- runif(S)
+      ifelse(u < x$p0, 0, ifelse(u > 1 - x$p1, 1, y_beta))
+    },
+    pit = ,
+    probability = {
+      # See #33: the randomized PIT handles the point masses at 0 and 1
+      y <- if (is.null(dots$q)) prep$data$Y[i] else dots$q
+      v <- if (output == "pit") runif(1) else 1  # one jitter per obs, shared across draws
+      if (y <= 0) {
+        v * x$p0
+      } else if (y >= 1) {
+        1 - x$p1 + v * x$p1
+      } else {
+        x$p0 + (1 - x$p0 - x$p1) * pbeta(y, x$shape1, x$shape2)
+      }
+    },
+    stop("output = '", output, "' is not implemented for ordered beta models.",
+         call. = FALSE)
+  )
+}
+
+.ordbeta_log_lik <- function(i, prep) {
+  x <- .ordbeta_dpars(prep, i)
+  y <- prep$data$Y[i]
+  if (y == 0) return(log(x$p0))
+  if (y == 1) return(log(x$p1))
+  log(1 - x$p0 - x$p1) + dbeta(y, x$shape1, x$shape2, log = TRUE)
+}
+
+.ordbeta_epred <- function(prep, component = "all") {
+  x <- .ordbeta_dpars(prep)
+  switch(component,
+         all        = (1 - x$p0 - x$p1) * x$m + x$p1,
+         bottom     = x$p0,
+         continuous = 1 - x$p0 - x$p1,
+         top        = x$p1)
+}
+```
+
+`.ordbeta_epred()` replaces both `.posterior_epred_ordbeta()` and
+`posterior_epred_ord_beta_reg()`, which are duplicates of each other. The
+vectorized `ifelse()` draw replaces a `sapply(1:N, sample(...))` loop with the
+same distribution. It is noticeably faster for large `ndraws`.
+
+## Fix, step 2: store forwarders in the family
+
+`custom_family()` accepts the methods directly. Store one-line forwarders
+rather than the implementations. The function saved inside a fitted model is
+then just a call into whichever ordbetareg version is installed, so future
+fixes reach models fit today.
+
+```r
+# R/family.R
+.ordbeta_family <- function() {
+  impl <- function(name) get(name, envir = asNamespace("ordbetareg"))
+  brms::custom_family(
+    "ord_beta_reg",
+    dpars = c("mu", "phi", "cutzero", "cutone"),
+    links = c("identity", "log", "identity", "identity"),
+    lb    = c(NA, 0, NA, NA),
+    type  = "real",
+    # These signatures are frozen into every fitted model. brms requires
+    # (i, prep) for log_lik and (i, prep, ...) first for posterior_predict.
+    log_lik = function(i, prep) impl(".ordbeta_log_lik")(i, prep),
+    posterior_predict = function(i, prep, ..., output = "random", p = NULL)
+      impl(".ordbeta_predict")(i, prep, ..., output = output, p = p),
+    posterior_epred = function(prep) impl(".ordbeta_epred")(prep)
+  )
+}
+```
+
+Two constraints, both confirmed against brms 2.23.1:
+
+- `custom_family()` validates the signatures. `posterior_predict` must start
+  with `i, prep, ...`, so `output` and `p` have to come after the dots.
+  `function(i, prep, output, ...)` is rejected.
+- The three internal names (`.ordbeta_log_lik`, `.ordbeta_predict`,
+  `.ordbeta_epred`) become a stable interface: renaming them later breaks every
+  fit made from 0.8.1 on.
+
+`.load_ordbetareg()` then returns `family = .ordbeta_family()`, and the
+`posterior_predict_ord_beta_reg`, `log_lik_ord_beta_reg` and
+`posterior_epred_ord_beta_reg` closures inside it are deleted.
+
+## Fix, step 3: repair fits made with ≤ 0.8
+
+```r
+#' Update an ordbetareg fit to the installed package's methods
+#'
+#' Models fit with ordbetareg 0.8 or earlier store their own copy of the
+#' post-processing code, which no longer works with brms >= 2.23. This
+#' function swaps in the current methods. It is called automatically by
+#' `pp_check_ordbeta()` and the other ordbetareg helpers; call it yourself
+#' before using brms functions such as `posterior_predict()` on an old fit.
+#'
+#' @param model A fitted [ordbetareg()] model.
+#' @return The model, with updated family methods.
+#' @export
+refresh_ordbeta <- function(model) {
+  fresh <- .ordbeta_family()
+  methods <- c("log_lik", "posterior_predict", "posterior_epred")
+  patch <- function(f) {
+    if (inherits(f, "customfamily") && identical(f$name, "ord_beta_reg")) {
+      f[methods] <- fresh[methods]
+    }
+    f
+  }
+  if (inherits(model$formula, "mvbrmsformula")) {
+    model$formula$forms <- lapply(model$formula$forms, function(x) {
+      x$family <- patch(x$family)
+      x
+    })
+  } else {
+    model$formula$family <- patch(model$formula$family)
+  }
+  # multivariate fits store a plain list of per-response families
+  model$family <- if (inherits(model$family, "family")) {
+    patch(model$family)
+  } else {
+    lapply(model$family, patch)
+  }
+  model
+}
+```
+
+This was tested on the bundled fits. After `refresh_ordbeta()`,
+`posterior_predict()` works on both `ord_fit_mean` (univariate) and
+`fit_multivariate` (ordbeta + Gaussian). On `ord_fit_mean`, 20 posterior
+draws give 4.5% zeros and 9.0% ones, against 4.7% and 9.1% in the data.
+
+Call `model <- refresh_ordbeta(model)` at the top of `pp_check_ordbeta()`,
+`posterior_epred_ordbeta.brmsfit()` and `plot_hk()`, and of the #34 functions
+when they land. Then re-save the bundled models:
+
+```r
+# data-raw/refresh_bundled_models.R
+for (nm in c("ord_fit_mean", "ord_fit_phi", "fit_multivariate")) {
+  data(list = nm, package = "ordbetareg")
+  assign(nm, refresh_ordbeta(get(nm)))
+}
+usethis::use_data(ord_fit_mean, ord_fit_phi, fit_multivariate,
+                  overwrite = TRUE, compress = "xz")
+```
+
+A user who calls `brms::posterior_predict()` directly on an old fit can't be
+repaired automatically: the object's class is `c("brmsfit", "ordbetareg")`, so
+brms's method dispatches first. Say so in NEWS and the README, and tell those
+users to run `fit <- refresh_ordbeta(fit)` once.
+
+## Three more bugs in `pp_check_ordbeta()`
+
+All three sit in the same code path. The first fails as soon as #36 is
+patched:
+
+1. `this_star <- transformr::poly_star()`
+   ([R/plot.R:121](https://github.com/saudiwin/ordbetareg_pack/blob/278d265/R/plot.R#L121))
+   is unused, and transformr is only in Suggests. On a machine without
+   transformr, the repaired model fails here with
+   `there is no package called 'transformr'` (confirmed). **Delete the line.**
+2. With `type = "continuous"`, the facet check uses `plot_data_bar`
+   ([R/plot.R:375](https://github.com/saudiwin/ordbetareg_pack/blob/278d265/R/plot.R#L375)),
+   which only exists when the discrete panel was built.
+   **Use `length(unique(group)) > 1`.**
+3. The `cores` argument is ignored: all four `posterior_predict()` calls pass
+   `cores = NULL`
+   ([R/plot.R:86](https://github.com/saudiwin/ordbetareg_pack/blob/278d265/R/plot.R#L86),
+   90, 268, 272). **Pass `cores = cores`.**
+
+## Tests
+
+```r
+test_that("#36 posterior_predict works on the bundled fit", {
+  data("ord_fit_mean", package = "ordbetareg")
+  yrep <- brms::posterior_predict(ord_fit_mean, ndraws = 5)
+  expect_equal(dim(yrep), c(5L, nrow(ord_fit_mean$data)))
+  expect_true(all(yrep >= 0 & yrep <= 1))
+})
+
+test_that("#36 refresh_ordbeta repairs a fit with legacy methods", {
+  data("fit_multivariate", package = "ordbetareg")
+  fit <- refresh_ordbeta(fit_multivariate)
+  expect_no_error(brms::posterior_predict(fit, resp = "outcome", ndraws = 5))
+})
+
+test_that("pp_check_ordbeta works for each type", {
+  data("ord_fit_mean", package = "ordbetareg")
+  expect_named(pp_check_ordbeta(ord_fit_mean), c("discrete", "continuous"))
+  expect_named(pp_check_ordbeta(ord_fit_mean, type = "continuous"), "continuous")
+})
+```
+
+The first test fails on HEAD and passes once the bundled models are re-saved.
+Run the suite once on a machine without transformr. CI does this if transformr
+stays out of the test dependencies.
+
+# Prior construction: #32, #25, #35 and #21 {#sec-priors}
+
+The four issues share one root cause. `.load_ordbetareg()` builds priors from
+argument flags (`phi_reg`, and whether `intercept_prior` is non-`NULL`) rather
+than from the parameters the model actually has. When the flags and the formula
+disagree, a prior is either silently dropped (#35) or aimed at a parameter that
+doesn't exist (#21). The intercept branches also have their own argument-handling
+bugs (#32, #25).
+
+Three related problems turned up while reproducing these issues (all confirmed):
+
+- **`phi_reg` is not validated.** `phi_reg = "Both"` (a typo) silently drops
+  the `b` and `phi` priors, which is the #35 symptom from a different cause.
+- **`phi_reg` must be kept in step with the formula by hand.** With the
+  default `phi_reg = "none"` and `phi ~ z` in the formula, brms errors:
+  `phi ~ exponential(0.1)` doesn't correspond to any parameter.
+- **The documented default intercept prior is not what you get.** The docs say
+  that when `intercept_prior_mean` and `intercept_prior_SD` are `NULL`, "the
+  intercept receives the same prior as `coef_prior_mean`". It actually gets
+  brms's default, `student_t(3, median(y), 2.5)`. Because `mu` is declared with
+  an identity link, brms takes the location from the median of `y` on the
+  \[0, 1\] scale, while the intercept lives on the logit scale. See
+  @sec-default-intercept.
+
+## #32: half an intercept prior
+
+```r
+# R/modeling.R:479
+intercept_prior = c(intercept_prior_mean, intercept_prior_SD)
+```
+
+`c(NULL, 10)` is just `10`, so `intercept_prior[2]` is `NA`, and the Stan code
+contains `normal_lpdf(Intercept | 10, NA)`, which `stanc` rejects. The reverse
+breaks too: passing only `intercept_prior_mean = 1` produces
+`normal(1, NA)`. `phi_intercept_prior` has the same bug. Fix it by filling each
+half separately, which is what the docs promise for the half you leave out:
+
+```r
+.fill_prior_pair <- function(mean, sd, default_mean, default_sd) {
+  if (is.null(mean) && is.null(sd)) return(NULL)
+  c(if (is.null(mean)) default_mean else mean,
+    if (is.null(sd)) default_sd else sd)
+}
+
+# in ordbetareg(), before building priors
+intercept_prior <- .fill_prior_pair(intercept_prior_mean, intercept_prior_SD,
+                                    coef_prior_mean, coef_prior_SD)
+phi_intercept_prior <- .fill_prior_pair(phi_intercept_prior_mean, phi_intercept_prior_SD,
+                                        phi_coef_prior_mean, phi_coef_prior_SD)
+```
+
+## #25: the `center` attribute
+
+The `mu` intercept branch was already fixed: it checks `is.null()` first
+([R/modeling.R:1016](https://github.com/saudiwin/ordbetareg_pack/blob/278d265/R/modeling.R#L1016)).
+The phi intercept branch still does:
+
+```r
+# R/modeling.R:1032
+if(attr(formula$formula, "center")) {
+```
+
+so any use of `phi_intercept_prior_*` without an explicit `center =` fails with
+`argument is of length zero` (confirmed). Both arms of that `if` set the same
+prior, and that prior is correct in both cases: phi sub-formulas stay centered
+even with `center = FALSE` (the generated Stan code still declares
+`Intercept_phi`). **Delete the branch.** For `mu`, don't read the attribute
+at all: look at the parameters brms creates for each response (from
+`get_prior()`). If there is no centered `Intercept` but there is a `b`
+coefficient named `Intercept`, the intercept is uncentered. This works per
+response in multivariate models, where `formula$formula` is `NULL`, and it also
+covers `0 + Intercept`, which the attribute misses:
+
+```r
+mu_pars <- available[available$dpar == "" & available$resp == r, ]
+uncentered <- !any(mu_pars$class == "Intercept") &&
+  any(mu_pars$class == "b" & mu_pars$coef == "Intercept")
+```
+
+## #35: `phi_reg = "intercepts"`
+
+The `if`/`else if` chain at
+[R/modeling.R:986–1000](https://github.com/saudiwin/ordbetareg_pack/blob/278d265/R/modeling.R#L986-L1000)
+has branches for `"both"`, `"none"` and `"only"`, but not `"intercepts"`.
+That value falls through with only the cutpoint priors, and the `b`
+coefficients get brms's flat prior. Adding the missing branch would fix this
+issue, but the real problem is the `phi_reg` flag itself. The rewrite below
+makes it unnecessary.
+
+## #21: intercept-only models
+
+`b ~ normal(0, 5)` is always added for `phi_reg = "none"`. brms rejects priors
+on parameters that don't exist, and `therm ~ 1 + (1 | region)` has no `b`.
+
+## Unified fix: generate candidates, keep the ones the model has
+
+`brms::default_prior()` returns exactly the parameters a given formula, data
+and family produce. Build the candidate priors for every response that will
+use the ordbeta family, then keep the defaults that match a real parameter:
+
+```r
+# R/priors.R
+
+# Before fitting, ordbeta responses have no family; after fitting, brms has
+# filled in the custom family. Accept both, so the same helpers work on
+# formulas (here) and on fitted models (.resolve_dv() in #18).
+.is_ordbeta_family <- function(fam) {
+  is.null(fam) || (inherits(fam, "customfamily") && identical(fam$name, "ord_beta_reg"))
+}
+
+# named list (by brms response name) of sub-formulas that use ordbeta
+.ordbeta_forms <- function(formula) {
+  if (inherits(formula, "mvbrmsformula")) {
+    Filter(function(f) .is_ordbeta_family(f$family), formula$forms)
+  } else {
+    list(formula)
+  }
+}
+
+.build_ordbeta_priors <- function(formula, data, family,
+                                  coef_prior, intercept_prior,
+                                  phi_prior, phi_coef_prior, phi_intercept_prior,
+                                  dirichlet_prior_num) {
+  normal <- function(p) sprintf("normal(%s, %s)", p[1], p[2])
+  alpha  <- paste0("[", paste(dirichlet_prior_num, collapse = ","), "]'")
+
+  forms <- .ordbeta_forms(formula)
+  resps <- if (inherits(formula, "mvbrmsformula")) names(forms) else ""
+
+  required <- brms::empty_prior()  # never pruned
+  defaults <- brms::empty_prior()  # kept only if the parameter exists
+
+  for (k in seq_along(forms)) {          # every response, not just two (#18)
+    r   <- resps[k]
+    sfx <- if (nzchar(r)) paste0("_", r) else ""
+    cz  <- paste0("cutzero", sfx)
+    co  <- paste0("cutone", sfx)
+
+    required <- required +
+      brms::set_prior(sprintf("induced_dirichlet(%s, 0, 1, %s, %s)", alpha, cz, co),
+                      class = "cutzero", resp = r) +
+      brms::set_prior(sprintf("induced_dirichlet(%s, 0, 2, %s, %s)", alpha, cz, co),
+                      class = "cutone", resp = r)
+
+    defaults <- defaults +
+      brms::set_prior(normal(coef_prior), class = "b", resp = r) +
+      brms::set_prior(sprintf("exponential(%s)", phi_prior), class = "phi", resp = r) +
+      brms::set_prior(normal(phi_coef_prior), class = "b", dpar = "phi", resp = r)
+
+    # Intercept priors are explicit user requests: keep them unpruned, so brms
+    # errors loudly if, e.g., the formula has no intercept.
+    if (!is.null(intercept_prior)) {
+      # `uncentered` is the #25 check above, run on default_prior() for this response
+      required <- required + if (!uncentered) {
+        brms::set_prior(normal(intercept_prior), class = "Intercept", resp = r)
+      } else {
+        brms::set_prior(normal(intercept_prior), class = "b", coef = "Intercept", resp = r)
+      }
+    }
+    if (!is.null(phi_intercept_prior)) {
+      required <- required +
+        brms::set_prior(normal(phi_intercept_prior), class = "Intercept",
+                        dpar = "phi", resp = r)
+    }
+  }
+
+  available <- as.data.frame(brms::default_prior(formula, data = data, family = family))
+  key <- function(p) paste(p$class, p$coef, p$dpar, p$resp, sep = "\r")
+  required + defaults[key(defaults) %in% key(available), ]
+}
+```
+
+Wiring in `ordbetareg()`:
+
+```r
+# 1. canonicalize once; also turns a plain mvbind() formula into mvbrmsformula (#18)
+if (!inherits(formula, c("brmsformula", "mvbrmsformula"))) formula <- brms::bf(formula)
+
+# 2. phi_reg is no longer needed
+if (!missing(phi_reg)) {
+  message("`phi_reg` is no longer needed and is ignored: priors are now matched ",
+          "to the parameters in the formula. It will be removed in a future release.")
+}
+
+# 3. build priors (after the outcome has been normalized)
+family <- .ordbeta_family()
+if (!is.null(manual_prior)) {
+  priors <- manual_prior
+} else {
+  priors <- .build_ordbeta_priors(
+    formula, data = if (use_brm_multiple) data[[1]] else data, family = family,
+    coef_prior = c(coef_prior_mean, coef_prior_SD),
+    intercept_prior = intercept_prior,          # filled by .fill_prior_pair()
+    phi_prior = phi_prior,
+    phi_coef_prior = c(phi_coef_prior_mean, phi_coef_prior_SD),
+    phi_intercept_prior = phi_intercept_prior,  # filled by .fill_prior_pair()
+    dirichlet_prior_num = dirichlet_prior)
+  if (!is.null(extra_prior)) priors <- priors + extra_prior
+}
+```
+
+`extra_prior` is appended after pruning, so a typo in a user's own prior still
+produces brms's error.
+
+**Backward compatibility.** For every valid `phi_reg` value, used with the
+formula it was meant for, the new builder emits the same `lprior` lines as
+HEAD. That was checked by diffing the Stan code for `"none"` (with and
+without random effects, and with a non-default `coef_prior_SD`), `"both"` and
+`"only"`. Only the broken cases change.
+
+## Verification
+
+Stan code generated by HEAD and by the prototype for each case. Every
+"proposed" result parses with `stanc`:
+
+| Case | HEAD (`278d265`) | Proposed |
+|---|---|---|
+| `y ~ x` (baseline) | OK | OK, identical priors |
+| #21 `y ~ 1 + (1 \| g)` | Error: `b ~ normal(0,5)` matches no parameter | OK, no `b` prior |
+| #35 `bf(y ~ x, phi ~ (1 \| g))`, `coef_prior_SD = 1` | `b` gets flat prior | `normal(b \| 0, 1)` |
+| #32 `intercept_prior_SD = 10` only | `normal(Intercept \| 10, NA)`: stanc error | `normal(Intercept \| 0, 10)` |
+| #32 `intercept_prior_mean = 1` only | `normal(Intercept \| 1, NA)`: stanc error | `normal(Intercept \| 1, 5)` |
+| #32/#25 `phi_intercept_prior_SD = 2` only, no `center =` | Error: `argument is of length zero` | `normal(Intercept_phi \| 0, 2)` |
+| #25 `bf(y ~ x, center = FALSE)` + intercept prior | OK | OK, `normal(b[1] \| 0, 1.5)` (the intercept column) |
+| #18 `mvbind(Y1, Y_2, Y3)`, three responses | `Y3`: no `b` or cutpoint priors | All three responses get the full set |
+| #18 ordbeta + Gaussian, `phi ~ z` on the ordbeta response | Error from `stats::filter` (see @sec-18) | OK; `phi ~ z` kept |
+| `y ~ 0 + x` + explicit intercept prior | (not tested) | brms error, as intended |
+
+## Tests
+
+```r
+test_that("#21 intercept-only models build", {
+  expect_no_error(stancode(formula = y ~ 1 + (1 | g)))
+})
+
+test_that("#32 half-specified intercept priors are filled in", {
+  expect_match(stancode(formula = y ~ x, intercept_prior_SD = 10),
+               "normal_lpdf(Intercept | 0, 10)", fixed = TRUE)
+  expect_match(stancode(formula = y ~ x, intercept_prior_mean = 1),
+               "normal_lpdf(Intercept | 1, 5)", fixed = TRUE)
+})
+
+test_that("#25 phi intercept prior works without center =", {
+  expect_match(stancode(formula = bf(y ~ x, phi ~ z), phi_intercept_prior_SD = 2),
+               "normal_lpdf(Intercept_phi | 0, 2)", fixed = TRUE)
+})
+
+test_that("#35 coef prior applies when phi has only varying intercepts", {
+  expect_match(stancode(formula = bf(y ~ x, phi ~ (1 | g)), coef_prior_SD = 1),
+               "normal_lpdf(b | 0, 1)", fixed = TRUE)
+})
+
+test_that("explicit intercept prior on a model without one still errors", {
+  expect_error(stancode(formula = y ~ 0 + x, intercept_prior_mean = 0),
+               "do not correspond")
+})
+```
+
+## Decision needed: the default intercept prior {#sec-default-intercept}
+
+The docs and the code disagree about what the intercept gets when both
+`intercept_prior_*` arguments are `NULL`. There are two options:
+
+- **Fix the docs (recommended for 0.9.0).** Say the intercept gets brms's
+  default `student_t(3, median(y), 2.5)`. Nobody's posterior changes.
+- **Fix the behavior (0.10.0 at the earliest).** Give the intercept an
+  explicit logit-scale prior: either the coefficient prior, as the docs say
+  now, or `student_t(3, 0, 2.5)`. This changes every model fit with default
+  priors, so it needs a NEWS entry and a minor version bump. The case for it is
+  the scale problem: for data with median 0.9 the location is 0.9, whereas
+  `qlogis(0.9)` ≈ 2.2. The scale of 2.5 makes this mild.
+
+# Issue #18: multivariate models {#sec-18}
+
+The error in the original report (`recursive indexing failed at level 2` while
+storing the bounds) no longer occurs: bounds are now stored as a list per
+response. The following problems remain on HEAD (all confirmed):
+
+1. **Only two responses get priors.** The multivariate branch of
+   `.load_ordbetareg()`
+   ([R/modeling.R:947–969](https://github.com/saudiwin/ordbetareg_pack/blob/278d265/R/modeling.R#L947-L969))
+   writes priors for `suffix[1]` and `suffix[2]` only. For
+   `bf(mvbind(Y1, Y_2, Y3) ~ x + (1|p|g)) + set_rescor(FALSE)`, `Y3` gets no
+   prior on `b` and none on its cutpoints, so `cutzero_Y3` and `cutone_Y3`
+   have flat improper priors. `phi_Y3` gets brms's `gamma(0.01, 0.01)`.
+2. **Mixed families fail unless dplyr is attached.** The `sep_fam` branch calls
+   `filter(ordbeta_mod$priors, ...)`
+   ([R/modeling.R:519](https://github.com/saudiwin/ordbetareg_pack/blob/278d265/R/modeling.R#L519)).
+   `filter` isn't imported (it's only listed in `globalVariables()`), so in the
+   package namespace it resolves to `stats::filter`. The call errors with
+   `cannot coerce type 'builtin' to vector of type 'character'`. The vignette
+   works only because it attaches dplyr.
+3. **The same branch drops sub-formulas.** It rebuilds each ordbeta response
+   as `bf(var$formula, family = ...)`
+   ([R/modeling.R:508](https://github.com/saudiwin/ordbetareg_pack/blob/278d265/R/modeling.R#L508)),
+   which discards any `phi ~ ...` on that response.
+4. **A plain `mvbind()` formula goes down the univariate path.**
+   `mvbind(Y1, Y2) ~ x` without `bf()` is a plain formula, so
+   `dv <- all.vars(formula)[1]` and only `Y1` is normalized.
+5. **Response names and column names differ** (raised in the comments on #18).
+   brms strips `_` and `.` from response names, so the column `Y_2` becomes
+   the response `Y2`. `pp_check_ordbeta(dv = )` uses `dv` for
+   `model$data[[dv]]`, which needs `Y_2`, and for `posterior_predict(resp = dv)`
+   and `model$lower_bound[[dv]]`, which need `Y2`. No value of `dv` works for
+   such a column.
+6. **`true_bounds` applies the same bounds to every response.**
+
+## Fix
+
+**Formula and priors.** Canonicalizing the formula with `brms::bf()` (see the
+wiring in @sec-priors) fixes item 4: `bf()` on an `mvbind()` formula returns an
+`mvbrmsformula`. The per-response loop in `.build_ordbeta_priors()` fixes
+item 1.
+
+**Delete `sep_fam` entirely.** Always pass `family = .ordbeta_family()` to
+`brm()`. For multivariate formulas, brms applies the `family =` argument only to
+responses that have no family of their own. This was confirmed with
+`default_prior()` on `mvbf(bf(Y1 ~ x), bf(Y3 ~ x, family = gaussian()))`:
+`Y3` keeps `sigma` and `Y1` gets the cutpoints. Deleting the branch removes the
+`filter()` call (item 2) and the sub-formula-dropping rebuild (item 3). It also
+answers the question in the comments on #18 about mixed families: every
+response without a family gets ordbeta. Say that in `?ordbetareg`.
+
+**One normalization helper.** It replaces the four copies of the normalization
+code (`brm` / `brm_multiple` × univariate / multivariate, about 150 lines at
+[R/modeling.R:274–433](https://github.com/saudiwin/ordbetareg_pack/blob/278d265/R/modeling.R#L274-L433)).
+It keeps the data frame a data frame; the current multivariate branch turns it
+into a plain list:
+
+```r
+# names = brms response names ("" if univariate); values = data columns
+.response_columns <- function(formula) {
+  forms <- .ordbeta_forms(formula)
+  cols <- vapply(forms, function(f) all.vars(f$formula)[1], character(1))
+  names(cols) <- if (inherits(formula, "mvbrmsformula")) names(forms) else ""
+  cols
+}
+
+.normalize_responses <- function(data, cols, true_bounds = NULL) {
+  bounds <- vector("list", length(cols))
+  names(bounds) <- names(cols)
+  for (k in seq_along(cols)) {
+    col <- cols[[k]]
+    # true_bounds: one c(lower, upper) for all responses, or a list named by column
+    tb <- if (is.list(true_bounds)) true_bounds[[col]] else true_bounds
+    y <- data[[col]]
+    if (!all(y >= 0 & y <= 1, na.rm = TRUE)) {
+      y <- normalize(y, true_bounds = tb)
+    } else {
+      attr(y, "lower_bound") <- 0
+      attr(y, "upper_bound") <- 1
+    }
+    data[[col]] <- y
+    bounds[[k]] <- c(lower = attr(y, "lower_bound"), upper = attr(y, "upper_bound"))
+  }
+  list(data = data, bounds = bounds)
+}
+```
+
+For `brm_multiple`, `lapply()` the helper over the datasets and keep the bounds
+from the first, as now. For backward compatibility, store `lower_bound` and
+`upper_bound` as scalars for univariate models and as lists named by response
+name for multivariate ones.
+
+**Resolve `dv` once.** Accept either the column name or the brms response name:
+
+```r
+.resolve_dv <- function(model, dv = NULL) {
+  if (!inherits(model$formula, "mvbrmsformula")) {
+    return(list(resp = NULL, col = names(model$data)[1], key = NULL))
+  }
+  cols <- .response_columns(model$formula)
+  if (is.null(dv)) {
+    stop("This model has several ordered beta responses; set `dv` to one of: ",
+         paste(cols, collapse = ", "), call. = FALSE)
+  }
+  resp <- if (dv %in% names(cols)) dv else names(cols)[match(dv, cols)]
+  if (is.na(resp)) {
+    stop("`dv` must name an ordered beta response: ",
+         paste(cols, collapse = ", "), call. = FALSE)
+  }
+  list(resp = resp, col = cols[[resp]], key = resp)
+}
+```
+
+`.response_columns()` only lists ordbeta responses, so passing the Gaussian
+response of a mixed model gets a clear error rather than `NULL` bounds. In
+`pp_check_ordbeta()`:
+
+```r
+d <- .resolve_dv(model, dv)
+full_dist <- posterior_predict(model, ndraws = ndraws, cores = cores, resp = d$resp)
+outcome   <- model$data[[d$col]]
+bound     <- function(b) if (is.null(d$key)) b else b[[d$key]]
+l_bound   <- bound(model$lower_bound)
+up_bound  <- bound(model$upper_bound)
+if (is.null(outcome_label)) outcome_label <- d$col
+```
+
+## Tests
+
+```r
+test_that("#18 every response in an mvbind() model gets cutpoint priors", {
+  sc <- stancode(formula = bf(mvbind(Y1, Y_2, Y3) ~ x) + set_rescor(FALSE))
+  for (r in c("Y1", "Y2", "Y3")) {
+    expect_match(sc, paste0("induced_dirichlet_lpdf(cutzero_", r), fixed = TRUE)
+    expect_match(sc, paste0("normal_lpdf(b_", r), fixed = TRUE)
+  }
+})
+
+test_that("#18 plain mvbind() formula normalizes every response", {
+  expect_match(stancode(formula = mvbind(Y1, Y_2) ~ x),
+               "induced_dirichlet_lpdf(cutzero_Y2", fixed = TRUE)
+})
+
+test_that("#18 mixed families work without dplyr attached", {
+  f <- mvbf(bf(Y1 ~ x, phi ~ z), bf(Yg ~ x, family = gaussian()), rescor = FALSE)
+  sc <- stancode(formula = f)
+  expect_match(sc, "b_phi_Y1", fixed = TRUE)    # phi sub-formula kept
+  expect_match(sc, "sigma_Yg", fixed = TRUE)    # gaussian left alone
+})
+
+test_that("#18 dv accepts column or response name", {
+  fake <- list(formula = bf(mvbind(Y1, Y_2) ~ x) + set_rescor(FALSE))
+  expect_equal(.resolve_dv(fake, "Y_2")$resp, "Y2")
+  expect_equal(.resolve_dv(fake, "Y2")$col, "Y_2")
+  expect_error(.resolve_dv(fake, "nope"), "must name")
+})
+
+test_that("#18 dv resolves on a fitted model and rejects non-ordbeta responses", {
+  data("fit_multivariate", package = "ordbetareg")
+  expect_equal(.resolve_dv(fit_multivariate, "outcome")$resp, "outcome")
+  expect_error(.resolve_dv(fit_multivariate, "Z"), "must name")  # gaussian response
+})
+```
+
+One check needs a fitted model:
+`pp_check_ordbeta(fit, dv = "Y_2")` on a small two-response fit
+(`chains = 1, iter = 300`). Put it behind `skip_on_cran()`.
+
+# Issue #33: CDF of the ordered beta distribution {#sec-33}
+
+Add `pordbeta()` and, at little extra cost, `qordbeta()`. Use the same
+parameterization as `dordbeta()` and `rordbeta()`: `mu` on the (0, 1) scale,
+and `cutpoints` as the two thresholds on the logit scale.
+
+For $0 \le q < 1$,
+$F(q) = P(y = 0) + P(0 < y < 1)\,F_{\text{Beta}}(q;\ \mu\phi, (1-\mu)\phi)$,
+where $P(y=0) = 1 - \text{logit}^{-1}(\eta - k_1)$,
+$P(y=1) = \text{logit}^{-1}(\eta - k_2)$ and $\eta = \text{logit}(\mu)$.
+$F$ is 0 below 0 and 1 from 1 upward. It jumps at both ends.
+
+```r
+# R/distribution.R
+
+.ordbeta_probs <- function(mu, cutpoints) {
+  eta <- qlogis(mu)
+  list(p0 = 1 - plogis(eta - cutpoints[1]),
+       p1 = plogis(eta - cutpoints[2]))
+}
+
+.check_ordbeta_args <- function(mu, phi, cutpoints) {
+  if (!all(mu > 0 & mu < 1)) stop("`mu` must be strictly between 0 and 1.", call. = FALSE)
+  if (!all(phi > 0)) stop("`phi` must be greater than 0.", call. = FALSE)
+  if (length(cutpoints) != 2 || cutpoints[2] <= cutpoints[1]) {
+    stop("`cutpoints` must be two increasing values.", call. = FALSE)
+  }
+}
+
+#' Distribution Function for the Ordered Beta Distribution
+#'
+#' @inheritParams dordbeta
+#' @param q Vector of quantiles.
+#' @param lower.tail If `TRUE` (default), probabilities are \eqn{P(X \le q)}.
+#' @param log.p If `TRUE`, probabilities are returned on the log scale.
+#' @return A vector of probabilities. The CDF jumps by \eqn{P(y = 0)} at 0
+#'   and by \eqn{P(y = 1)} at 1.
+#' @examples
+#' pordbeta(c(0, 0.5, 1), mu = 0.3, phi = 4, cutpoints = c(-1.5, 1))
+#'
+#' # cutpoints from a fitted model: the thresholds are
+#' # cutzero and cutzero + exp(cutone)
+#' data("ord_fit_mean")
+#' cp <- as.matrix(ord_fit_mean, variable = c("cutzero", "cutone"))
+#' thresholds <- cbind(cp[, 1], cp[, 1] + exp(cp[, 2]))
+#' @export
+pordbeta <- function(q, mu = 0.5, phi = 1, cutpoints = c(-1, 1),
+                     lower.tail = TRUE, log.p = FALSE) {
+  .check_ordbeta_args(mu, phi, cutpoints)
+  n <- max(length(q), length(mu), length(phi))
+  q <- rep_len(q, n); mu <- rep_len(mu, n); phi <- rep_len(phi, n)
+  pr <- .ordbeta_probs(mu, cutpoints)
+  out <- ifelse(q < 0, 0,
+         ifelse(q >= 1, 1,
+                pr$p0 + (1 - pr$p0 - pr$p1) * pbeta(q, mu * phi, (1 - mu) * phi)))
+  if (!lower.tail) out <- 1 - out
+  if (log.p) out <- log(out)
+  out
+}
+
+#' @rdname pordbeta
+#' @param p Vector of probabilities.
+#' @export
+qordbeta <- function(p, mu = 0.5, phi = 1, cutpoints = c(-1, 1),
+                     lower.tail = TRUE, log.p = FALSE) {
+  .check_ordbeta_args(mu, phi, cutpoints)
+  if (log.p) p <- exp(p)
+  if (!lower.tail) p <- 1 - p
+  n <- max(length(p), length(mu), length(phi))
+  p <- rep_len(p, n); mu <- rep_len(mu, n); phi <- rep_len(phi, n)
+  pr <- .ordbeta_probs(mu, cutpoints)
+  inner <- pmin(pmax((p - pr$p0) / (1 - pr$p0 - pr$p1), 0), 1)
+  ifelse(p <= pr$p0, 0,
+  ifelse(p >= 1 - pr$p1, 1,
+         qbeta(inner, mu * phi, (1 - mu) * phi)))
+}
+```
+
+`dordbeta()` and `rordbeta()` should switch to `.ordbeta_probs()` and
+`.check_ordbeta_args()` too. That also adds the missing check that the
+cutpoints increase.
+
+**Checked against simulation.** Using 200,000 draws from `rordbeta()` with
+`mu = 0.3, phi = 4, cutpoints = c(-1.5, 1)`, 48% of them at 0 or 1:
+
+| q | Empirical CDF | `pordbeta()` |
+|---:|---:|---:|
+| −0.1 | 0.0000 | 0.0000 |
+| 0 | 0.3428 | 0.3424 |
+| 0.25 | 0.5909 | 0.5900 |
+| 0.5 | 0.7692 | 0.7689 |
+| 0.999 | 0.8645 | 0.8638 |
+| 1 | 1.0000 | 1.0000 |
+
+`qordbeta()` matches the empirical quantiles: the median is 0.1580 against
+0.1565, and the 80th percentile 0.5686 against 0.5687. On the interior,
+`qordbeta(pordbeta(q))` returns `q`. The randomized PIT built from these pieces
+is uniform when the model is true (KS p = 0.75), despite the point masses.
+
+## Expose it through brms as well
+
+With the `output` handling in `.ordbeta_predict()` (@sec-36), brms 2.23's
+`posterior_predict(fit, output = "pit")` works for ordbetareg models. It returns
+an S × N matrix of per-draw randomized PIT values, and their column means are
+the PIT. On `ord_fit_mean` this was checked against a direct computation from
+`prepare_predictions()`: interior observations agree exactly. It rejects
+uniformity (KS p ≈ 1e-12), which is consistent with the heaping at 0.5 reported
+in #34. This gives #34 a backend for free.
+
+## Two doc fixes in the same files
+
+- `?dordbeta`: the `@param log` line was inserted in the middle of the
+  `cutpoints` description
+  ([R/distribution.R:21–23](https://github.com/saudiwin/ordbetareg_pack/blob/278d265/R/distribution.R#L21-L23)).
+- `?posterior_epred_ordbeta`: all three examples use `component = "top"`
+  ([R/modeling.R:1752–1761](https://github.com/saudiwin/ordbetareg_pack/blob/278d265/R/modeling.R#L1752-L1761)).
+  The second and third should be `"bottom"` and `"continuous"`.
+
+## Tests
+
+```r
+test_that("#33 pordbeta matches simulation and boundary values", {
+  set.seed(42)
+  x <- rordbeta(1e5, mu = 0.3, phi = 4, cutpoints = c(-1.5, 1))
+  q <- c(0, 0.25, 0.5, 0.9)
+  expect_equal(pordbeta(q, 0.3, 4, c(-1.5, 1)), ecdf(x)(q), tolerance = 0.01)
+  expect_equal(pordbeta(c(-1, 1, 2), 0.3, 4, c(-1.5, 1)), c(0, 1, 1))
+  expect_equal(pordbeta(0, 0.3, 4, c(-1.5, 1)),
+               dordbeta(0, 0.3, 4, c(-1.5, 1)))   # mass at 0
+})
+
+test_that("#33 qordbeta inverts pordbeta on the interior", {
+  q <- c(0.1, 0.5, 0.9)
+  expect_equal(qordbeta(pordbeta(q, 0.3, 4, c(-1.5, 1)), 0.3, 4, c(-1.5, 1)), q)
+})
+
+test_that("#33 posterior_predict(output = 'pit') returns values in [0, 1]", {
+  data("ord_fit_mean", package = "ordbetareg")
+  pit <- brms::posterior_predict(ord_fit_mean, output = "pit", ndraws = 10)
+  expect_true(all(pit >= 0 & pit <= 1))
+})
+```
+
+# Issue #34: calibration-based posterior predictive checks {#sec-34}
+
+This is a well-made proposal with a working prototype (a
+[gist](https://gist.github.com/pgmj/a940dacfd9cd9244d2f18f175c3e045d)) and
+simulation checks. The bayesplot APIs it relies on exist as described in
+bayesplot 1.16.0: `ppc_pit_ecdf(pit = , method = "correlated")` and
+`ppc_calibration(y, prep = )`. The recommendation is to accept it as a
+contributor PR **after #36 and #33 land**. #36 is needed because the checks call
+`posterior_predict()` and `log_lik()` on fitted models. #33 supplies the CDF the
+PIT is built on.
+
+## Answers to the three questions in the issue
+
+1. **Separate exported functions or new `type =` values?** Separate exported
+   functions: `ppc_ordbeta_calibration()`, `ppc_ordbeta_pav_residuals()` and
+   `ppc_ordbeta_pit_ecdf()`. Their inputs differ from `pp_check_ordbeta()`'s:
+   they use event probabilities and optional PSIS weights rather than
+   posterior-predictive draws, and the residual plot needs a covariate. Folding
+   them into `type =` would add arguments that apply to only one type each.
+   Cross-link them from `?pp_check_ordbeta`.
+2. **bayesplot (>= 1.16.0) in Suggests?** Yes, with a version check at call
+   time. `loo` should be declared too. brms already imports it, so it is
+   always installed, but ordbetareg would call `loo::` directly, and
+   `R CMD check` requires the dependency to be listed. Imports costs nothing
+   here.
+3. **Caption note on the discrete panel?** Yes. One line, e.g. "With two free
+   cutpoints, predicted shares of 0s and 1s match the data almost by
+   construction; this panel is not evidence of fit. See
+   `ppc_ordbeta_calibration()`."
+
+## Changes to ask for in the PR
+
+These come from reading the gist. It was not run, since running downloaded code
+was out of scope for this review.
+
+- **No `library()` calls.** Use `bayesplot::` and `loo::` throughout. Inside
+  `do.call()` the gist calls `ppc_pit_ecdf` unqualified.
+- **Use `.resolve_dv()`** from #18 instead of `model$data[[resp]]`. The gist has
+  the same `Y_2` / `Y2` problem described there.
+- **Reuse the shared internals** rather than re-deriving the thresholds:
+  - P(y = 1) is `posterior_epred_ordbeta(fit, component = "top")`;
+  - P(y > 0) is `1 -` the `"bottom"` component;
+  - the in-sample PIT is `colMeans(posterior_predict(fit, output = "pit"))`;
+  - the LOO-PIT reuses `.ordbeta_dpars()` with PSIS weights.
+- **Add an `ndraws` argument.** The gist builds several S × N matrices. With
+  4,000 draws and 2,431 observations, each one is about 78 MB.
+- **Call `refresh_ordbeta()` on entry**, so the checks work on fits made with
+  0.8 and earlier.
+- **Tests.** The null simulations are too slow for CRAN. Add one smoke test
+  per function on `ord_fit_mean`, and put anything heavier behind
+  `skip_on_cran()`.
+
+# Appendix
+
+## Other bugs found along the way
+
+They are listed under the issue whose code path they sit in:
+
+| Where | Bug | Section |
+|---|---|---|
+| R/plot.R:121 | Unconditional `transformr::poly_star()`; transformr is in Suggests | @sec-36 |
+| R/plot.R:375 | `type = "continuous"` references `plot_data_bar` | @sec-36 |
+| R/plot.R:86, 90, 268, 272 | `cores` argument ignored | @sec-36 |
+| R/modeling.R:986–1000 | `phi_reg` not validated; typos drop priors silently | @sec-priors |
+| `?ordbetareg` | Documented default intercept prior isn't what's used | @sec-default-intercept |
+| R/modeling.R:519 | `filter()` resolves to `stats::filter` | @sec-18 |
+| R/modeling.R:508 | Mixed-family path drops `phi ~` sub-formulas | @sec-18 |
+| R/modeling.R:947–969 | Priors written for two responses only | @sec-18 |
+| R/distribution.R:21–23 | Garbled `cutpoints` / `log` param docs | @sec-33 |
+| R/modeling.R:1752–1761 | All three `posterior_epred_ordbeta` examples use `"top"` | @sec-33 |
+
+## How this was verified
+
+Environment: R 4.6.1, brms 2.23.1, bayesplot 1.16.0, loo 2.10.1,
+posterior 1.7.0, rstan 2.32.7 (for `stanc`), repo HEAD `278d265` loaded with
+`pkgload::load_all()`.
+
+- **#36:** reproduced on the bundled `ord_fit_mean`; read
+  `brms:::posterior_predict_custom`, `log_lik_custom`, `posterior_epred_custom`,
+  `custom_family_method` and `custom_family`'s signature checks; tested
+  `refresh_ordbeta()` with forwarding methods on `ord_fit_mean` and
+  `fit_multivariate`.
+- **Priors (#21, #25, #32, #35) and #18:** generated Stan code with HEAD and
+  with the prototype builder for every case in the verification table, and
+  parsed each with `rstan::stanc()`. Diffed the `lprior` lines for the valid
+  `phi_reg` cases. Checked `default_prior()` output for intercept-only,
+  phi-varying-intercept, `center = FALSE` and mixed-family formulas. Confirmed
+  that a plain `mvbind()` formula (no `set_rescor()`) builds after
+  canonicalization, and ran `.resolve_dv()` on `fit_multivariate`, on
+  `ord_fit_mean` and on an unfitted formula.
+- **#33:** compared against the ECDF and quantiles of 200,000 `rordbeta()`
+  draws; ran a KS test of the randomized PIT under the true model; checked
+  `posterior_predict(output = "pit")` against a direct computation on
+  `ord_fit_mean`.
+- **Not done:** no model was sampled. The prototypes were tested as standalone
+  functions, not as one integrated patch. The #34 gist was read but not run.

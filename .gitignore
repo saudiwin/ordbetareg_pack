@@ -7,3 +7,10 @@ altdoc/freeze.rds
 ^_quarto$
 /doc/
 /Meta/
+
+/.quarto/
+**/*.quarto_ipynb
+
+# rendered output and fit cache of dev/ Quarto docs
+dev/*_cache/
+dev/*_files/

@@ -1,0 +1,653 @@
+---
+title: "Compositions Inflated with Zeros and Ones: Ordered Dirichlet and the ZADR"
+author: "Robert Kubinec"
+date: last-modified
+vignette: >
+  %\VignetteIndexEntry{Compositions with Zeros: Ordered Dirichlet and ZADR Models}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+toc: true
+---
+
+```{r knit-setup, include = FALSE}
+# This file is the source of compositions.qmd. The models take several minutes
+# to fit, so dev/precompute_vignettes.R knits it ahead of time and the package
+# ships the result, with its output and figures.
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 3.5,
+  fig.path = "compositions-fig-",
+  dev = "png",
+  dpi = 150
+)
+```
+
+```{r setup, message = FALSE}
+library(ordbetareg)
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+
+model_colours <- c("Ordered Dirichlet" = "#257de0", "ZADR" = "#f47230")
+theme_set(
+  theme_minimal(base_size = 11) +
+    theme(panel.grid.minor = element_blank(),
+          legend.position = "bottom",
+          strip.text = element_text(hjust = 0, face = "bold"))
+)
+```
+
+The `ordbetareg` was originally designed for ordered beta regression, though as noted in the package documentation, this model is now directly available in `brms` as `family="ordbeta"`. As such, the primary purpose of the `ordbetareg` function is for backward compatibility with old code *and* for two new models that are now incorporated in the package: *ordered Dirichlet* regression, which is the zero-and-one inflated Dirichlet analogue to ordered beta for proportions with multiple categories, and *zero-augmented Dirichlet regression* (ZADR), which is the zero-and-one inflated Dirichlet analogue to the zero-and-one beta regression model (commonly known as ZOIB). As such, these two models extend the inflation framework from Beta regression for single-valued proportions (i.e. just two categories) for outcomes with up to $k$ categories.
+
+## Intuition Behind the Models
+
+The ordered Dirichlet model is a new parameterization that is only available in this package at present. It is a direct analogue to ordered beta regression because with only two categories ($k=2$), the model in fact collapses to ordered beta. With more than 2 categories, the ordered Dirichlet model calculates similar probabilities as the ordered beta model (i.e., the probability of an exact 0, an exact 1, and a proportion between 0 and 1) for all $k$ categories.
+
+The table below defines the relevant probabilities for a multi-category proportion $y$ spread over $k$ categories where $A$ indexes all non-zero possibilities $k$ for a given observation of $Y$:
+
+| Share of category $k$ | When | Probability |
+|------------------------|------------------------|------------------------|
+| $y_k = 0$ | $y_k$ is zero for $k$ | $1 - \Pr(k \in A)$, the patterns without $k$ |
+| $0 < y_k < 1$ | $k$ is non-zero with at least one other non-zero category to define a proportion | $\Pr(k \in A) - \Pr(\{k\})$ |
+| $y_k = 1$ | $k$ is the only category with non-zero shares and thus must take up all of the proportion (100%) | $\Pr(\{k\})$ |
+
+```{=html}
+<!-- A share of 1 needs every other share to be 0, because the shares sum to 1. With positive thresholds, both ends are logits of latent logistic variables. $y_k = 0$ when the latent variable from [the previous section](#gumbel-errors), $z_k - \max_{j \ne k} z_j$, falls below $-c_k$, so $\Pr(y_k = 0) = 1 - \operatorname{logit}^{-1}(\operatorname{logit}(\pi_k) + c_k)$. $y_k = 1$ when $k$'s utility leads every other category's by more than that category's threshold, $z_k > \max_{j \ne k} (z_j + c_j)$. Each $z_j + c_j$ is a Gumbel utility with linear predictor $\theta_j + c_j$. By property 2, the largest of them is a Gumbel utility with linear predictor $\log \sum_{j \ne k} e^{\theta_j + c_j}$, and by property 1 its difference from $z_k$ is logistic:
+
+$$
+\Pr(y_k = 1) = \operatorname{logit}^{-1}\Bigl(\theta_k - \log \sum_{j \ne k} e^{\theta_j + c_j}\Bigr).
+$$ -->
+```
+
+There are some complexities that must be noted in this table. Because $k$ could be 3 or more categories, the model must take into account the possibility that for a given observation, some or all of the $k$ categories could be zero. In order for *any* category to be non-zero but less than 1, there *must* be at least 1 other category that is non-zero as well. This dependence of categories on each other makes the computation more expensive due to having to marginalize (average over) these difference possibilities, though the model itself is straightforward to fit with Stan, as will be shown below. That is, the model will take longer to fit than an ordered beta regression, but the main difference is length of computation time, not the chance of convergence.
+
+`ordbetareg()` can fit both of ordered Dirichlet and the ZADR. For the ordered Dirichlet, simply pass `family = "ordered_dirichlet"` and a formula that specifies each proportion as a separate column in the data, such as the following:
+
+```{r}
+#| eval: false
+ordbetareg(cbind(red_algae, brown_algae, green_algae, sponges,
+                 cnidarians, bryozoans, tunicates, other_inverts) ~ period + (1 | site),
+           data = kelp, family = "ordered_dirichlet")
+```
+
+The `cbind` function binds together each separate category of the proportion. Collectively, these proportions should sum to 1, and if they do not, the `ordbetareg` function will throw an error. You can specify a ZADR model with similar syntax:
+
+```{r}
+#| eval: false
+ordbetareg(cbind(red_algae, brown_algae, green_algae, sponges,
+                 cnidarians, bryozoans, tunicates, other_inverts) ~ period + (1 | site),
+           data = kelp, family = "zadr")
+```
+
+In terms of data, these models take exactly the same arguments. However, just as ordered beta regression differs from the ZOIB (as covered in the paper on ordered beta regression, see Kubinec (2023)), so the ordered Dirichlet model differs in how it treats proportions that are equal to exactly 0 or 1 for a given category. For non-zero proportions, both models make use of the Dirichlet distribution, which is the multi-category generalization of the beta distribution for proportions with multiple categories.
+
+As such, the main difference between these two models comes from how they treat 0s and 1s. Interestingly, as shown below, the differences are magnified by the use of multiple categories. That is, as the number of categories $k$ increases, the models tend to diverge much more than the ZOIB and ordered beta regression do over a single-valued proportion. This use of multiple categories also leads to considerable computational complexity for both methods, and for the ZADR model, limits the use of covariates to the Dirichlet component (i.e., values $y_k$ that are between 0 and 1).
+
+## Defining the Models
+
+In this section, I provide a mathematical overview of both models. The ordered Dirichlet model is unique to this package and is not defined elsewhere. The ZADR model comes from Tsagris and Stewart (2018) and is re-parameterized in this package to a fully Bayesian method, as described below. The main difference between this package's parameterization and the original from Tsagris and Stewart is that the probability of 0s and 1s for proportions are estimated by the model rather than fixed before estimation as is done in the R package `Compositional` that implements the method (see <https://doi.org/10.32614/CRAN.package.Compositional>). This re-implementation of the ZADR allows it to be directly compared to the ordered Dirichlet model and also to match the ZOIB as a special case of two categories ($k=2$).
+
+This vignette fits both models to two datasets in the package: survey data on the organisms covering kelp forest reefs in California, and a simulated dataset in which the pattern of zeros changes with a covariate.
+
+### Mathematical Definition
+
+We begin with our data, $y_{ik}$, which are a proportion/composition $\mathbf{y}_i = (y_{i1}, \ldots, y_{iK})$ divided among $K$ categories. The proportions must some to 1 for each observation $i$ over all categories $K$. Each category $k$ can also be predicted by a linear equation with covariates: $\theta_{ik} = \mathbf{x}_i^\top \boldsymbol{\beta}_k$. As is standard in compositional modeling, we set the first category $k=1$ equal to zero, $\theta_{i1} = 0$, so that the other categories' coefficients are relative to it.
+
+Compared to ordered beta regression where $k=2$ (a single proportion), we have to take into account more possibilities for when a given category may be equal to 0 or 1 *relative to what is happening with the other catregories*. We can define $A_i$ as the set of categories $k$ which happen to *non-zero* proportional values for observation/row $i$. Given $A_i$ (that is, assuming $y_{ik}$ has a non-zero value), the proportions of those categories follow a Dirichlet distribution with means
+
+$$
+\mu_{ik} = \frac{\exp(\theta_{ik})}{\sum_{j \in A_i} \exp(\theta_{ij})},
+\qquad k \in A_i,
+$$
+
+and precision $\phi_i$: the larger $\phi_i$, the less variability there is around the average proportional value for that category.
+
+We have to consider $A_i$ because the number of categories necessarily changes the proportion type. For example, suppose we have 3 categories: apple, banana, and orange for a given basket of fruit ($k=3$). If we have a basket with no oranges, the proportion for oranges is 0, and the proportion for apples and bananas is significantly larger. We can *only* model non-zero proportions with Dirichlet regression, so we have to take into account that for a given basket, we could have all apples, all oranges, all bananas, all three together, or some two-fruit mixture (apples-bananas, etc). Each type of fruit mixture defines the pattern matrix $A_i$, and we have to explicitly condition on that pattern in the data.
+
+The case when a category is equal to 1 is much simpler: by definition, the other categories *must* be equal to 0 (100% vs 0%). As a consequence, most of the complication in the models comes from determining which categories are equal to 0 vs. greater than 0 for a given observation $i$.
+
+#### Ordered Dirichlet
+
+Analogously to ordered beta regression, in the ordered Dirichlet model, each category has a latent utility $z_{ik} = \theta_{ik} + \epsilon_{ik}$. Unlike ordered beta regression, the "errors" are not logistic but rather independent standard Gumbel errors because we a have a multi-category outcome. Given this equation for the "utility" (latent score) of category $k$, we can calculate the relative size of the utility of $k$ relative to the utility of all other categories: $\exp(\theta_{ik}) / \sum_j \exp(\theta_{ij})$. Importantly, calculating this probability necessarily takes into account the latent scores/utilities of all other categories. We can then define that a given category $k$ will have a non-zero value only when its utility greater than $c_k$ minus the value of the category with the largest utility/latent score:
+
+$$
+k \in A_i \iff z_{ik} - \max_{j \ne k} z_{ij} \ge -c_k,
+$$
+
+For these reasons, each category has to have its own threshold/cutpoint $c_k$ with a similar interpretation to the cutpoints in the ordered beta regression model: larger cutpoints imply a greater chance of a non-zero value (i.e., $Pr(y_k=0)$ goes down).
+
+One complication is that to determine the probability of all the categories together means that we must determine the relative likelihood of each category when taking each other category as the maximum value/reference. This increases the calculations considerably.
+
+It is important to note that with two categories, $1 - y$ and $y$, the ordered Dirichlet reduces to ordered beta regression. The ordered beta's latent score is $y^* = \theta + u$ where $u$ is standard logistic (i.e., the logit function). Then $Pr(y = 0)$ rises when $y^* < k_1$, $Pr(y = 1)$ rises when $y^* > k_2$, and any intermediate value of $y^*$ is represented by the a beta distribution. By comparison to the ordered Dirichlet with two categories, the latent variable can also be defined as the difference of two utilities, $z_2 - z_1 = \theta + (\epsilon_2 - \epsilon_1)$, and the difference of the two standard Gumbel errors becomes standard logistic. $y = 0$ when $y$ is below the lower cutpoint, $z_2 - z_1 < -c_2$, and $y = 1$ when $1 - y$ becomes less likely, $z_2 - z_1 > c_1$. So the ordered beta's cutpoints could be redefined in the ordered Dirichlet as $k_1 = -c_2$ and $k_2 = c_1$, and the requirement that $k_1 < k_2$ can be translated as $c_1 + c_2 > 0$. Thus formally and mathematically, the ordered Dirichlet is the direct analogue to the ordered beta.
+
+<!-- **The full model.** The rest of this section defines the ordered Dirichlet completely: its linear predictors, how it generates a composition, its likelihood and its priors. The package does all of these calculations; they are written out here so that it is clear exactly what is estimated. -->
+
+To complete teh model definition, we allow for covariate effects $\beta_{0k}$ that are specific to each category $k$ (and relative to the baseline category). We can also model the Dirichlet's precision `phi` ($\phi$) using an additional `brms` formula function `bf()`, though we won't further discuss that in this model. We can define $\theta_{ik}$ as the sum of covariate effects + intercepts for each category $k$ so that it represents the expected value of category $k$ in the model:
+
+<!-- Each category except the first has its own linear predictor, with its own intercept and coefficients. `brms` subtracts the means of the predictors before fitting, so $\beta_{0k}$ is category $k$'s linear predictor for an observation at the means of the predictors, and the prior on the intercept applies to that value. The summary still reports the usual intercept, for $\mathbf{x}_i = 0$, which is computed from $\beta_{0k}$ after fitting; `center = FALSE` in `bf()` puts the prior on the usual intercept instead. The precision $\phi$ is a single parameter unless it gets its own formula, such as `phi ~ w` in `bf()`. It is then modeled on the log scale, which keeps it positive. Group-level terms such as `(1 | site)` add to $\theta_{ik}$ in the usual way. -->
+
+$$
+\begin{aligned}
+\theta_{i1} &= 0, \qquad
+\theta_{ik} = \beta_{0k} + (\mathbf{x}_i - \bar{\mathbf{x}})^\top \boldsymbol{\beta}_k,
+\qquad k = 2, \ldots, K, \\
+\phi_i &= \phi
+\qquad \text{or} \qquad
+\log \phi_i = \gamma_0 + (\mathbf{w}_i - \bar{\mathbf{w}})^\top \boldsymbol{\gamma} .
+\end{aligned}
+$$
+
+<!-- The model generates a composition in three steps. First, each category gets a latent utility: its linear predictor plus a standard Gumbel error, drawn independently for each category. Second, the utilities decide which categories are present. Category $k$ is present unless its utility falls more than $c_k$ below the largest of the other categories' utilities. A negative threshold means that the category is present only when its utility is larger than every other category's by at least $-c_k$. With negative thresholds it can happen that no category is present; such a draw is discarded and the utilities are drawn again, so the model describes compositions given that at least one category is present. (With thresholds of 0 or more, the category with the largest utility is always present.) Third, the shares are filled in. Absent categories have a share of 0, and a category present on its own has a share of 1. When two or more categories are present, their shares follow a Dirichlet distribution whose means are the softmax of their linear predictors, taken over the present categories only. The same linear predictors $\theta_{ik}$ appear in the first and third steps, so a covariate that raises a category's mean share also makes it more likely to be present. -->
+
+Given these linear models for $\theta_{ik}$, the model first determines the probability that $y_{ik}$ equals 0 vs. non-zero by scaling the latent utility of each category with a non-zero proportion, which are represented by the matrix $A_i$ for a given observation $i$:
+
+$$
+\begin{aligned}
+z_{ik} &= \theta_{ik} + \epsilon_{ik},
+\qquad \epsilon_{ik} \overset{\text{iid}}{\sim} \operatorname{Gumbel}(0, 1), \\
+A_i &= \Bigl\{k : z_{ik} - \max_{j \ne k} z_{ij} \ge -c_k\Bigr\}
+\quad \text{given } A_i \ne \varnothing,
+\qquad n_i = |A_i|, \\
+y_{ik} &= 0 \quad (k \notin A_i), \qquad
+y_{ik} = 1 \quad (A_i = \{k\}), \\
+\mathbf{y}_{iA_i} \mid A_i &\sim
+\operatorname{Dirichlet}\bigl(\phi_i \boldsymbol{\mu}_{iA_i}\bigr)
+\quad (n_i \ge 2),
+\qquad \mu_{ik} = \frac{e^{\theta_{ik}}}{\sum_{j \in A_i} e^{\theta_{ij}}} .
+\end{aligned}
+$$
+
+The presence of a category in $A_i$ is the probability of a non-zero share, and to calculate it, the model must consider the probability that each non-zero category could be the most likely category. This step is very important because the probability of a non-zero proportion is defined as being relative to the most likely category. In the formula below, $G_k$ and $g_k$ are the distribution function and the density of category $k$'s utility, a Gumbel distribution centered at $\theta_k$, and $[x]_+$ stands for $\max(x, 0)$.  The likelihood considers each category in turn, and then determines the probability of a non-zero share relative to this category for all other cateogries:
+
+$$
+G_k(z) = \exp\bigl(-e^{\theta_k - z}\bigr), \qquad
+g_k(z) = e^{\theta_k - z}\, G_k(z)
+$$
+
+
+The likelihood then calculates this comparison for all possible categories in $A_i$ both individually and collectively:
+$$
+H_{m,A}(t, \ell) =
+\prod_{k \in A \setminus \{m\}} \bigl[G_k(t - \ell) - G_k(t - c_k)\bigr]_+
+\prod_{k \notin A \cup \{m\}} G_k\bigl(t - \max(c_k, \ell)\bigr) .
+$$
+
+Averaging over the each possible most likely category $k$ and it's latent score/utlity $t$ gives a probability estimate $P^\ast(A)$, the probability that each category $A_i$ are non-zero:
+
+$$
+P^\ast(A) =
+\sum_{m \in A} \int_{-\infty}^{\infty} g_m(t)\, H_{m,A}(t, d_m)\, dt
++ \sum_{m \notin A} \int_{-\infty}^{\infty} g_m(t)
+\bigl[H_{m,A}(t, 0) - H_{m,A}(t, d_m)\bigr]\, dt .
+$$
+
+To speed up computations, the package estimates these integrals for $P^*(A)$ using a closed-form solution. If $w_k = e^{\theta_k}$ for the latent score of category $k$, then each factor $G_k(t - \ell) - G_k(t - c_k)$ in $H_{m,A}$ is a difference of two terms. Multiplying the factors out gives one term for each subset $S$, which contains a particular combination of non-zero proportions. Each term integrates to a ratio of weights. In $\Lambda_{m,A,S}(\ell)$, the weight of each other category is multiplied by $e$ raised to how far its utility must fall below the most likely category:
+
+$$
+\begin{aligned}
+\int_{-\infty}^{\infty} g_m(t)\, H_{m,A}(t, \ell)\, dt
+&= \mathbf{1}\Bigl[\min_{k \in A \setminus \{m\}} c_k > \ell\Bigr]
+\sum_{S \subseteq A \setminus \{m\}}
+\frac{(-1)^{|S|}\, w_m}{w_m + \Lambda_{m,A,S}(\ell)}, \\
+\Lambda_{m,A,S}(\ell) &= \sum_{k \in A \setminus (S \cup \{m\})} w_k e^{\ell}
+ + \sum_{k \in S} w_k e^{c_k}
+ + \sum_{k \notin A \cup \{m\}} w_k e^{\max(c_k, \ell)} .
+\end{aligned}
+$$
+
+The code in the package uses a recursion (building the probability table from individual probabilities to joint probabilities) to avoid computational collapse. Even so, a set of $n$ present categories has $2^{n-1}$ subsets for each most likely category, which can add up to considerable computation.
+
+$$
+\begin{aligned}
+\int_{-\infty}^{\infty} g_m(t)\, H_{m,A}(t, \ell)\, dt
+&= \frac{w_m}{\lambda}\, Q\bigl(A \setminus \{m\}\bigr), \\
+\lambda &= w_m + \sum_{k \in A \setminus \{m\}} w_k e^{\ell}
+ + \sum_{k \notin A \cup \{m\}} w_k e^{\max(c_k, \ell)},
+\qquad \delta_k = w_k \bigl[e^{c_k} - e^{\ell}\bigr]_+, \\
+Q(\varnothing) &= 1, \qquad
+Q(S) = \frac{\sum_{j \in S} \delta_j\, Q(S \setminus \{j\})}
+{\lambda + \sum_{j \in S} \delta_j} .
+\end{aligned}
+$$
+
+While this step takes some time to compute, the likelihood is much more straightforward. Once we know the probability of non-zero categories, $P_i^\ast$, we can then inflate/deflate the Dirichlet regression for the actual values of the non-zero proportions:
+
+$$
+p(\mathbf{y}_i \mid \boldsymbol{\theta}_i, \phi_i, \mathbf{c}) =
+\frac{P_i^\ast(A_i)}{1 - P_i^\ast(\varnothing)} \times
+\begin{cases}
+1, & n_i = 1, \\[6pt]
+\dfrac{\Gamma(\phi_i)}{\prod_{k \in A_i} \Gamma(\phi_i \mu_{ik})}
+\displaystyle\prod_{k \in A_i} y_{ik}^{\phi_i \mu_{ik} - 1}, & n_i \ge 2.
+\end{cases}
+$$
+
+Taking logs gives the log-likelihood:
+
+$$
+\begin{aligned}
+\log p(\mathbf{y} \mid \boldsymbol{\beta}, \phi, \mathbf{c})
+= \sum_{i=1}^{N} \Bigl[\log P_i^\ast(A_i) - \log\bigl(1 - P_i^\ast(\varnothing)\bigr)\Bigr]
+&+ \sum_{i:\, n_i \ge 2} \Bigl[\log \Gamma(\phi_i)
+- \sum_{k \in A_i} \log \Gamma(\phi_i \mu_{ik}) \\
+&\qquad + \sum_{k \in A_i} (\phi_i \mu_{ik} - 1) \log y_{ik}\Bigr] .
+\end{aligned}
+$$
+
+**Priors.** The default priors for these models in `ordbetareg()` are below. `coef_prior_mean` and `coef_prior_SD` change the normal prior on the coefficients, and `intercept_prior_mean` and `intercept_prior_SD` replace the Student $t$ prior on the intercepts with a normal prior. `phi_prior` is the rate of the exponential prior on a constant $\phi$, so the default has a prior mean of 10. When $\phi$ is modeled, `phi_intercept_prior_mean` and `phi_intercept_prior_SD` set the prior on $\gamma_0$, and `phi_coef_prior_mean` and `phi_coef_prior_SD` the prior on $\boldsymbol{\gamma}$. Each threshold, the reference category's included, has a normal prior with a standard deviation of 3. The thresholds are named `cutA`, `cutB`, ... by column position, and a prior for one of them passed to `extra_prior` replaces the default. 
+
+$$
+\begin{aligned}
+\beta_{0k} &\sim \text{Student-}t_3(0,\ 2.5), \qquad
+\beta_{kp} \sim \operatorname{N}(0,\ 5^2), \qquad k = 2, \ldots, K, \\
+\phi &\sim \operatorname{Exponential}(0.1)
+\qquad \text{or} \qquad
+\gamma_0 \sim \text{Student-}t_3(0,\ 2.5), \quad \gamma_p \sim \operatorname{N}(0,\ 5^2), \\
+c_k &\sim \operatorname{N}(0,\ 3^2), \qquad k = 1, \ldots, K .
+\end{aligned}
+$$
+
+The log priors with the log-likelihood define the full log posterior:
+
+$$
+\log p(\boldsymbol{\beta}, \phi, \mathbf{c} \mid \mathbf{y})
+= \log p(\mathbf{y} \mid \boldsymbol{\beta}, \phi, \mathbf{c})
++ \log p(\boldsymbol{\beta}) + \log p(\phi) + \log p(\mathbf{c})
++ \text{const.}
+$$
+
+To better understand this new distribution, the package includes an interactive Shiny application for the distribution, which can be accessed by running `explore_ordered_dirichlet()` from the R console. The function will open an interactive app that displays all the relevant parameters (the app needs the `shiny` and `bslib` packages to run).
+
+#### Zero-Augmented Dirichlet Regression (ZADR)
+
+By direct analogue to the ZOIB model for univariate proportions, the ZADR model has to consider each possible combination of categories being equal to 0 or non-zero (a positive proportional value). That is, for any number of categories $K$, the model must consider the possibility that these categories could have $2^K - 1$ patterns of non-zero and zero components (i.e., all apples, apples and bananas, etc). This computational burden is significant, and in this variant of the model, these probabilities are estimated given a Dirichlet prior. It is important to note that the default prior $\alpha=1$ can be informative when the number of categories is large. This is because an $\alpha=1$ prior spreads the probability across all possible patterns, but only a few patterns may actually exist in the data. To address this issue, a smaller value of $\alpha$ (0.1 or equivalent) may be a better default when $K$ is greater than 3 or 4.
+
+The ZADR calculates the same probabilities as the ordered Dirichlet, but does so with the additional requirement that the probability of a non-zero proportion is *independent* of the actual value of the proportion. As such, the model has to explicitly account for the full possibility of non-zero patterns. We first define all the non-zero patterns as $B = 2^K - 1$ where each pattern has its own probability $\psi_b$. The package estimates these probabilities as positive weights $\omega_b$ divided by their total, so that they add up to 1. The weights are named `patA`, `patAB`, ... in the output, after the letters of the categories present, and `zadr_patterns()` returns the probabilities $\psi_b$.
+
+$$
+\psi_b = \frac{\omega_b}{\sum_{b' = 1}^{B} \omega_{b'}},
+\qquad b = 1, \ldots, B = 2^K - 1 .
+$$
+
+Unlike the ordered Dirichlet distribution, the category weights are not influenced by covariates (this would require a separate set of covariate coefficients for each pattern to preserve independence). The model averages over all the possible patterns stored in the matrices $A_i$, and then deflates the non-zero Dirichlet component:
+
+$$
+\begin{aligned}
+A_i &\sim \operatorname{Categorical}\bigl(\psi_1, \ldots, \psi_B\bigr)
+\ \text{over}\ A^{(1)}, \ldots, A^{(B)}, \qquad n_i = |A_i|, \\
+y_{ik} &= 0 \quad (k \notin A_i), \qquad
+y_{ik} = 1 \quad (A_i = \{k\}), \\
+\mathbf{y}_{iA_i} \mid A_i &\sim
+\operatorname{Dirichlet}\bigl(\phi_i \boldsymbol{\mu}_{iA_i}\bigr)
+\quad (n_i \ge 2),
+\qquad \mu_{ik} = \frac{e^{\theta_{ik}}}{\sum_{j \in A_i} e^{\theta_{ij}}} .
+\end{aligned}
+$$
+
+The likelihood for a given observation $i$ is represented by multiplying the probability of its pattern, $\psi_{b(i)}$, where $b(i)$ is the pattern of observation $i$, with the Dirichlet likelihood for its nonzero shares:
+
+$$
+p(\mathbf{y}_i \mid \boldsymbol{\theta}_i, \phi_i, \boldsymbol{\psi}) =
+\psi_{b(i)} \times
+\begin{cases}
+1, & n_i = 1, \\[6pt]
+\dfrac{\Gamma(\phi_i)}{\prod_{k \in A_i} \Gamma(\phi_i \mu_{ik})}
+\displaystyle\prod_{k \in A_i} y_{ik}^{\phi_i \mu_{ik} - 1}, & n_i \ge 2.
+\end{cases}
+$$
+
+Which can then be converted to the following log-likelihood that is sampled via Stan:
+
+$$
+\begin{aligned}
+\log p(\mathbf{y} \mid \boldsymbol{\beta}, \phi, \boldsymbol{\omega})
+= \sum_{b=1}^{B} N_b \log \psi_b
+&+ \sum_{i:\, n_i \ge 2} \Bigl[\log \Gamma(\phi_i)
+- \sum_{k \in A_i} \log \Gamma(\phi_i \mu_{ik}) \\
+&\qquad + \sum_{k \in A_i} (\phi_i \mu_{ik} - 1) \log y_{ik}\Bigr],
+\qquad \log \psi_b = \log \omega_b - \log \sum_{b'} \omega_{b'} .
+\end{aligned}
+$$
+
+The priors are broadly similar to ordered Dirichlet with teh important exception of the weights on the probabilities of each pattern, $\psi_b$. These are defined as 1 by default, but it's important to note that this can be an informative prior because it assigns equal probability to each possible pattern of non-zero categories in the data. Given that this number increases exponentially in $k$, it is entirely possible that only a much smaller subset of patterns are actually observed, which puts a lot of prior weight on patterns that are never observed (i.e., $A_i$ is sparse). As a consequence, and as we show later in the empirical section, setting the pattern probability $\psi_b$ to a lower value like 0.1 can result in a better fit (though perhaps less generalizability to patterns not in the data):
+
+$$
+\begin{aligned}
+\omega_b &\overset{\text{ind}}{\sim} \operatorname{Gamma}(\alpha_b,\ 1)
+\quad \Longrightarrow \quad
+(\psi_1, \ldots, \psi_B) \sim \operatorname{Dirichlet}(\alpha_1, \ldots, \alpha_B),
+\qquad \alpha_b = \alpha = 1 \ \text{by default}, \\
+\beta_{0k} &\sim \text{Student-}t_3(0,\ 2.5), \qquad
+\beta_{kp} \sim \operatorname{N}(0,\ 5^2), \qquad
+\phi \sim \operatorname{Exponential}(0.1) .
+\end{aligned}
+$$
+
+
+Adding the log priors to the log-likelihood produces the log posterior:
+
+$$
+\log p(\boldsymbol{\beta}, \phi, \boldsymbol{\omega} \mid \mathbf{y})
+= \log p(\mathbf{y} \mid \boldsymbol{\beta}, \phi, \boldsymbol{\omega})
++ \log p(\boldsymbol{\beta}) + \log p(\phi) + \log p(\boldsymbol{\omega})
++ \text{const.}
+$$
+
+
+## Code and Examples
+
+In a similar way to how the original ordered beta regression was defined in`ordbetareg()`, ordered Dirichlet and ZADR are defined in this package as `brms` custom families. As a result, all the `brms` helper functions work for these models, including `summary()`, `posterior_epred()`, `posterior_predict()`, `log_lik()` and `loo()`. The output of the `ordbetareg()` function for these models includes:
+
+| Parameter | Name in the output |
+|------------------------------------|------------------------------------|
+| Coefficients of category `y2` | `muy2_Intercept`, `muy2_x`, ... |
+| Precision $\phi$ | `phi` (or `phi_Intercept`, ... with `phi ~ x`) |
+| Thresholds (ordered Dirichlet) | `cutA`, `cutB`, ..., by column position |
+| Pattern weights (ZADR) | `patA`, `patAB`, ..., the letters of the categories present |
+
+As defined above, the ZADR estimates the pattern probabilities as positive weights; `zadr_patterns()` returns the probabilities. To use a different reference category, put it first in `cbind()`.
+
+## Example 1: life on kelp forest reefs
+
+In this section, we explore the differences between the models using a dataset that is included in the package: `kelp_forest_cover`, which comes from the Santa Barbara Coastal Long Term Ecological Research program (Reed and Miller 2025). The dataset records the presence of several species of kelp from the observations of divers for different sections (transects) of the ocean floor off the coast of southern California.
+
+From 2014 to 2016 an El Niño created unusually warm water, and the data show the effect of the heatwave on the presence of these species (Reed et al. 2016). We can use the pre and post-El Niño periods to see how the species differentialy fared as water warmed. These changes over time are also helpful for diagnosing differences between the ordered Dirichlet and ZADR models.
+
+In the following code I load the data, and then define the outcome as a proportion by dividing by the total count of a given species in a given area at a given year:
+
+```{r kelp-data}
+data("kelp_forest_cover")
+
+groups <- c("red_algae", "brown_algae", "green_algae", "sponges",
+            "cnidarians", "bryozoans", "tunicates", "other_inverts")
+
+total <- rowSums(kelp_forest_cover[groups])
+kelp <- kelp_forest_cover[total > 0, ]
+kelp[groups] <- kelp[groups] / total[total > 0]
+kelp$period <- cut(kelp$year, breaks = c(1999, 2013, 2016, 2025),
+                   labels = c("before", "heatwave", "after"))
+
+c(transects = nrow(kelp), dropped = sum(total == 0))
+table(kelp$period)
+```
+
+The table below shows how the proportions changed over the course of the heat wave:
+
+```{r kelp-describe}
+kelp_long <- kelp |>
+  pivot_longer(all_of(groups), names_to = "category", values_to = "share") |>
+  mutate(category = factor(category, levels = groups))
+
+kelp_long |>
+  group_by(category, period) |>
+  summarise(value = sprintf("%.3f (%.0f%%)", mean(share), 100 * mean(share == 0)),
+            .groups = "drop") |>
+  pivot_wider(names_from = period, values_from = value) |>
+  knitr::kable(col.names = c("Group", "Before (2000-2013)", "Heatwave (2014-2016)",
+                             "After (2017-2025)"),
+               caption = "Mean share and, in parentheses, the percent of transects where the group is absent")
+```
+
+We fit the ordered Dirichlet model using the code below. We allow red algae to be the reference category by including them as the first category in the `cbind()` function in the formula. This means that all of our covariates are defined *relative* to the count of species for red algae. Our linear model includes a `period` covariate for the pre/post El Nino period and a random intercept for each site.
+
+```{r kelp-fit-od, cache = TRUE, results = "hide", message = FALSE}
+kelp_formula <- cbind(red_algae, brown_algae, green_algae, sponges,
+                      cnidarians, bryozoans, tunicates, other_inverts) ~
+  period + (1 | site)
+
+# adapt_delta = 0.95 (the default is 0.8) makes the sampler take smaller
+# steps, which helps it avoid divergent transitions
+kelp_fit_od <- ordbetareg(kelp_formula, data = kelp,
+                          family = "ordered_dirichlet",
+                          control = list(adapt_delta = 0.95),
+                          chains = 4, cores = 4, seed = 2024)
+```
+
+We can next fit a ZADR model simply by changing the `family` argument:
+
+```{r kelp-fit-zadr, cache = TRUE, results = "hide", message = FALSE}
+# a smaller prior on the patterns of zeros than the default of 1: see the text
+kelp_fit_zadr <- ordbetareg(kelp_formula, data = kelp, family = "zadr",
+                            dirichlet_prior = 0.1,
+                            chains = 4, cores = 4, seed = 2024)
+```
+
+```{r kelp-pattern-prior, include = FALSE}
+# the patterns of zeros that occur in the data, and the share of the posterior
+# mean that the ZADR puts on the others, for a prior concentration alpha
+n_seen <- nrow(unique(kelp[groups] > 0))
+unseen_pct <- function(alpha) {
+  B <- 2^length(groups) - 1
+  sprintf("%.1f", 100 * (B - n_seen) * alpha / (nrow(kelp) + B * alpha))
+}
+```
+
+We set `dirichlet_prior = 0.1` rather than the default of 1. With eight groups there are 255 possible patterns of zeros, but only `r n_seen` of them occur among the `r nrow(kelp)` transects. The default prior adds one imaginary transect to each pattern, 255 in all, so the posterior would put `r unseen_pct(1)`% of the probability on patterns that never occur in the data. With 0.1 the prior adds 25.5 imaginary transects, and the posterior puts `r unseen_pct(0.1)`% on those patterns. Without `dirichlet_prior`, `ordbetareg()` warns about the default prior whenever there are more than three categories.
+
+We first check the models for convergence:
+
+```{r kelp-check}
+check_fit <- function(fit) {
+  np <- nuts_params(fit)
+  c(max_rhat = max(rhat(fit), na.rm = TRUE),
+    divergent = sum(np$Value[np$Parameter == "divergent__"]))
+}
+
+sapply(list(`Ordered Dirichlet` = kelp_fit_od, ZADR = kelp_fit_zadr), check_fit)
+```
+
+### Coefficients
+
+We can interpret the coefficients as representing the increase in the probability of observing a species *relative* to the refernce category, red algae. The raw coefficients are on the scale of the latent score/utilities, and as such have no direct meaning in terms of the actual proportions, though they can be interpreted in the sense of sign and relative magnitude:
+
+```{r kelp-coefficients}
+coef_table <- function(fits) {
+  bind_rows(lapply(names(fits), function(m) {
+    est <- fixef(fits[[m]], probs = c(0.05, 0.95))
+    data.frame(parameter = rownames(est), model = m,
+               value = sprintf("%.2f [%.2f, %.2f]", est[, "Estimate"],
+                               est[, "Q5"], est[, "Q95"]))
+  })) |>
+    pivot_wider(names_from = model, values_from = value)
+}
+
+kelp_coefs <- coef_table(list(`Ordered Dirichlet` = kelp_fit_od, ZADR = kelp_fit_zadr))
+kelp_coefs |>
+  filter(!grepl("Intercept", parameter)) |>
+  knitr::kable(caption = "Effects of the periods: posterior means and 90% intervals")
+```
+
+```{r kelp-coef-values, include = FALSE}
+coef_value <- function(model, parameter) {
+  v <- kelp_coefs[[model]][kelp_coefs$parameter == parameter]
+  sub(" .*", "", v)
+}
+```
+
+The coefficients for `period` vary across species. In particular, the heatwave coefficient of sponges is `r coef_value("Ordered Dirichlet", "musponges_periodheatwave")` in the ordered Dirichlet and `r coef_value("ZADR", "musponges_periodheatwave")` in the ZADR, and that of cnidarians `r coef_value("Ordered Dirichlet", "mucnidarians_periodheatwave")` and `r coef_value("ZADR", "mucnidarians_periodheatwave")`, show considerable changes pre/post El Nino. However, it's important to note that the ZADR's coefficients are only derived from the Dirichlet part o the model, not prediction of non-zero proportions, because there are too many patterns to include the `period` covariate (it would require an additional 255 parameters, one for each possible pattern of zero proportion categories). As such, the ordered Dirichlet has an advantage because it can take into account not only changes in *observed* proportions but also whether a proportion was 0 or more than 0.
+
+We can also look at the precision $\phi$ (how closely concentrated the proportions are around the average value) from the ordered Dirichlet and the cutpoints/ thresholds for each species:
+
+```{r kelp-cuts}
+kelp_cuts <- posterior_summary(kelp_fit_od,
+                               variable = c("phi", paste0("cut", LETTERS[1:8])),
+                               probs = c(0.05, 0.95))
+knitr::kable(kelp_cuts, digits = 2)
+```
+
+```{r kelp-cut-values, include = FALSE, error = FALSE}
+cut_value <- function(letter) sprintf("%.1f", kelp_cuts[paste0("cut", letter), "Estimate"])
+# the text below says that red algae (A) have the largest threshold, green
+# algae (C) the smallest, and that all are positive
+stopifnot(which.max(kelp_cuts[-1, "Estimate"]) == 1,
+          which.min(kelp_cuts[-1, "Estimate"]) == 3,
+          all(kelp_cuts[-1, "Q5"] > 0))
+```
+
+Red algae have the largest threshold/cutpoint because they are usually present in a given ocean location ()`r cut_value("A")`), while green algae, which were only rarely found to be present in a given area, have the smallest threshold/cutpoint at `r cut_value("C")`.
+
+### Calculating expected/average proportions
+
+We can use the`posterior_epred()` function to determine the average/expected share/proportion of each species for our current data or new data, which involves averaging over the patterns of observed (non-zero) species in the data. The result is an array of draws × rows × categories. With `re_formula = NA` it leaves out the reef effects so that the result is for the "average" reef. A small helper summarises such arrays:
+
+```{r kelp-epred}
+summarise_draws_by <- function(draws, newdata, model) {
+  stat <- function(f) as.vector(apply(draws, c(2, 3), f))
+  cats <- dimnames(draws)[[3]]
+  data.frame(newdata[rep(seq_len(nrow(newdata)), times = length(cats)), , drop = FALSE],
+             category = factor(rep(cats, each = nrow(newdata)), levels = cats),
+             model = model,
+             estimate = stat(mean),
+             lower = stat(function(d) quantile(d, 0.05)),
+             upper = stat(function(d) quantile(d, 0.95)))
+}
+
+periods <- data.frame(period = factor(levels(kelp$period), levels = levels(kelp$period)))
+period_labels <- c(before = "before", heatwave = "during", after = "after")   # for the plots
+
+kelp_shares <- bind_rows(
+  summarise_draws_by(posterior_epred(kelp_fit_od, newdata = periods, re_formula = NA),
+                     periods, "Ordered Dirichlet"),
+  summarise_draws_by(posterior_epred(kelp_fit_zadr, newdata = periods, re_formula = NA),
+                     periods, "ZADR"))
+```
+
+```{r kelp-epred-plot}
+#| fig-height: 5
+#| fig-cap: "Expected share of each group before, during and after the heatwave, for a typical reef. Points are posterior means, bars 90% intervals. Each panel has its own scale."
+ggplot(kelp_shares, aes(x = period, y = estimate, colour = model)) +
+  geom_pointrange(aes(ymin = lower, ymax = upper),
+                  position = position_dodge(width = 0.5), size = 0.2) +
+  facet_wrap(~ category, ncol = 4, scales = "free_y") +
+  scale_x_discrete(labels = period_labels) +
+  scale_colour_manual(values = model_colours) +
+  labs(x = NULL, y = "Expected share", colour = NULL)
+```
+
+The models have similar predicted proportions, except for those species like red or green algae that are either mostly present or mostly absent at a given time, and thus affect the probability of non-zero proportions, which is the primary difference between the two models.
+
+### Marginal effects of the heatwave with `marginaleffects`
+
+The coefficients are on the scale of the latent utilities, so they do not say how much a group's share of the cover changed. The `marginaleffects` package turns them into changes in the expected shares. Its `comparisons()` function computes each group's expected share with `period` set to each of its values, using `posterior_epred()`, and subtracts the expected share before the heatwave in every posterior draw. The result is a posterior distribution for each change, which `marginaleffects` summarises by its median and an interval. Because the outcome has eight categories, there is one row for each group, named in the `group` column.
+
+As in the previous section, `re_formula = NA` leaves out the reef effects. `period` is then the only thing that differs between transects, so all the transects in a period have the same expected shares, and a grid with a single row gives the same answer as averaging over all `r nrow(kelp)` transects with `avg_comparisons()`. It is also much faster: in the ordered Dirichlet, each expected share adds up over all 255 patterns of zeros, for every transect and every draw. `datagrid()` fills in the grid's other columns, such as `site`, but with `re_formula = NA` they are not used.
+
+```{r kelp-marginal-effects}
+library(marginaleffects)
+
+period_effects <- function(fit, model) {
+  comparisons(fit, variables = "period",
+              newdata = datagrid(model = fit, period = "before"),
+              re_formula = NA, conf_level = 0.9) |>
+    as.data.frame() |>
+    transmute(category = factor(group, levels = groups),
+              contrast = factor(contrast, levels = c("heatwave - before", "after - before"),
+                                labels = c("During the heatwave", "After the heatwave")),
+              model, estimate, lower = conf.low, upper = conf.high)
+}
+
+kelp_effects <- bind_rows(period_effects(kelp_fit_od, "Ordered Dirichlet"),
+                          period_effects(kelp_fit_zadr, "ZADR"))
+
+kelp_effects |>
+  mutate(value = sprintf("%.1f [%.1f, %.1f]", 100 * estimate, 100 * lower, 100 * upper)) |>
+  select(category, contrast, model, value) |>
+  pivot_wider(names_from = model, values_from = value) |>
+  arrange(contrast, category) |>
+  knitr::kable(col.names = c("Group", "Compared with before", "Ordered Dirichlet", "ZADR"),
+               caption = "Change in expected share, in percentage points: posterior medians and 90% intervals")
+```
+
+```{r kelp-marginal-plot}
+#| fig-height: 4
+#| fig-cap: "Change in each group's expected share, in percentage points, during and after the heatwave compared with the years before, for a typical reef. Points are posterior medians, bars 90% intervals."
+ggplot(kelp_effects, aes(x = category, y = 100 * estimate, colour = model)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_pointrange(aes(ymin = 100 * lower, ymax = 100 * upper),
+                  position = position_dodge(width = 0.5), size = 0.2) +
+  facet_wrap(~ contrast) +
+  scale_x_discrete(limits = rev) +
+  scale_colour_manual(values = model_colours) +
+  coord_flip() +
+  labs(x = NULL, y = "Change in expected share (percentage points)", colour = NULL)
+```
+
+```{r kelp-marginal-values, include = FALSE, error = FALSE}
+# the size of a change in percentage points, for the text
+eff <- function(category, model = "Ordered Dirichlet", contrast = "During the heatwave") {
+  row <- kelp_effects$category == category & kelp_effects$model == model &
+    kelp_effects$contrast == contrast
+  sprintf("%.1f", 100 * abs(kelp_effects$estimate[row]))
+}
+heat_od <- filter(kelp_effects, model == "Ordered Dirichlet", contrast == "During the heatwave")
+after_od <- filter(kelp_effects, model == "Ordered Dirichlet", contrast == "After the heatwave")
+by_model <- kelp_effects |>
+  select(category, contrast, model, estimate) |>
+  pivot_wider(names_from = model, values_from = estimate)
+n_larger <- sum(abs(by_model$`Ordered Dirichlet`) > abs(by_model$ZADR))
+cnid <- filter(kelp_effects, contrast == "During the heatwave", category == "cnidarians")
+cnid <- setNames(cnid$estimate, cnid$model)
+# the text below says that, in the ordered Dirichlet, brown and red algae
+# gained the most during the heatwave and other invertebrates lost the most;
+# that cnidarians and sponges lost cover then, with intervals below zero; that
+# bryozoans gained the most after the heatwave; that the ordered Dirichlet's
+# changes are the larger ones for most comparisons; and that the ZADR's
+# change for cnidarians during the heatwave is less than half as large
+stopifnot(identical(as.character(heat_od$category[order(-heat_od$estimate)][1:2]),
+                    c("brown_algae", "red_algae")),
+          as.character(heat_od$category[which.min(heat_od$estimate)]) == "other_inverts",
+          all(heat_od$upper[heat_od$category %in% c("cnidarians", "sponges")] < 0),
+          as.character(after_od$category[which.max(after_od$estimate)]) == "bryozoans",
+          n_larger >= 12,
+          abs(cnid[["ZADR"]]) < abs(cnid[["Ordered Dirichlet"]]) / 2)
+```
+
+During the heatwave, brown algae made up `r eff("brown_algae")` percentage points more of the cover than before, and red algae `r eff("red_algae")` points more, while other invertebrates made up `r eff("other_inverts")` points less, cnidarians `r eff("cnidarians")` and sponges `r eff("sponges")`. After the heatwave, bryozoans made up `r eff("bryozoans", contrast = "After the heatwave")` points more than before. In every draw, the changes add up to zero across the groups, because the shares always add up to 1: a gain for one group is a loss for the others.
+
+The models agree on the direction of most changes, but the ordered Dirichlet's change is the larger one in `r n_larger` of the 16 comparisons. In the ordered Dirichlet, the same coefficients move both how often a group is present and its share when present, and the expected share combines the two. In the ZADR, the probabilities of the patterns of zeros are the same in every period, so its changes come only from the shares of the groups that are present. For cnidarians during the heatwave, for example, the ordered Dirichlet's change is `r eff("cnidarians")` points and the ZADR's `r eff("cnidarians", model = "ZADR")`, less than half as large.
+
+### Comparing the models on predictive performance
+
+Because we don't know the true data generating process behind the kelp data, we can use the `loo` function to provide an estimate of well the model predicts the data at hand (and possibly generalize to unseen datasets). The leave-one-out cross-validation (LOO) attempt to estimate how well a model would predict an unseen observation by leaving out one observation at a time. `loo()` approximates this laborous process from a single model fit by Pareto-smoothed importance sampling (PSIS). In addition, the Pareto $k$ diagnostic can identify outlier rows in the data for which the approximation is unreliable:
+
+```{r kelp-loo}
+kelp_loo <- list(`Ordered Dirichlet` = suppressWarnings(loo(kelp_fit_od)),
+                 ZADR = suppressWarnings(loo(kelp_fit_zadr)))
+
+data.frame(model = names(kelp_loo),
+           elpd_loo = sapply(kelp_loo, function(l) l$estimates["elpd_loo", "Estimate"]),
+           se = sapply(kelp_loo, function(l) l$estimates["elpd_loo", "SE"]),
+           high_pareto_k = sapply(kelp_loo, function(l) length(loo::pareto_k_ids(l)))) |>
+  knitr::kable(digits = 1, row.names = FALSE,
+               col.names = c("", "ELPD (PSIS-LOO)", "SE", "Observations with high k"))
+
+kelp_compare <- loo_compare(kelp_loo)
+kelp_compare
+```
+
+```{r kelp-loo-diff, include = FALSE, error = FALSE}
+# the ordered Dirichlet's lead over the ZADR, and its standard error
+loo_diff <- kelp_loo[["Ordered Dirichlet"]]$pointwise[, "elpd_loo"] -
+  kelp_loo[["ZADR"]]$pointwise[, "elpd_loo"]
+loo_lead <- sum(loo_diff)
+loo_se <- sqrt(length(loo_diff)) * sd(loo_diff)
+high_k <- sapply(kelp_loo, function(l) length(loo::pareto_k_ids(l)))
+# the text below says that the ordered Dirichlet is ahead by several standard
+# errors, and that only the ZADR has observations with high Pareto k
+stopifnot(loo_lead > 4 * loo_se,
+          high_k[["Ordered Dirichlet"]] == 0, high_k[["ZADR"]] > 0)
+```
+
+The ordered Dirichlet comes out ahead of the ZADR by `r sprintf("%.1f", loo_lead)` (standard error `r sprintf("%.1f", loo_se)`), more than `r floor(loo_lead / loo_se)` standard errors. The approximation is also less reliable for the ZADR: it has `r high_k[["ZADR"]]` transects with a high Pareto $k$, and the ordered Dirichlet has none.
+
+## References
+
+Kubinec, R. (2023). Ordered beta regression: A parsimonious, well-fitting model for continuous data with lower and upper bounds. *Political Analysis*, 31(4), 519–536. <https://doi.org/10.1017/pan.2022.20>.
+
+Reed, D. C. and Miller, R. J. (2025). SBC LTER: Reef: Kelp Forest Community Dynamics: Cover of sessile organisms, Uniform Point Contact, version 36. Environmental Data Initiative. <https://doi.org/10.6073/pasta/884d9f994704953a1bab4c900d678377>. Licensed under CC BY 4.0.
+
+Reed, D., Washburn, L., Rassweiler, A., Miller, R., Bell, T. and Harrer, S. (2016). Extreme warming challenges sentinel status of kelp forests as indicators of climate change. *Nature Communications*, 7, 13757.
+
+Tsagris, M. and Stewart, C. (2018). A Dirichlet regression model for compositional data with zeros. *Lobachevskii Journal of Mathematics*, 39(3), 398–412.

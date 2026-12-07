@@ -24,29 +24,27 @@ ordbetareg(
   manual_prior = NULL,
   init = "0",
   return_stancode = FALSE,
+  family = "ordbeta",
   ...
 )
 }
 \arguments{
 \item{formula}{Either an R formula in the form response/DV ~ var1 + var2
 etc. \emph{or} formula object as created/called by the \code{brms}
-\link[brms:brmsformula]{brms::bf} function.}
+\link[brms:bf]{brms::bf} function.}
 
 \item{data}{An R data frame or tibble containing the variables in the formula}
 
 \item{true_bounds}{If the true bounds of the outcome/response
 don't exist in the data, pass a length 2 numeric vector
 of the minimum and maximum bounds to properly normalize
-the outcome/response}
+the outcome/response. For multivariate models, either one
+vector used for every ordered beta response or a list of
+vectors named by response variable.}
 
-\item{phi_reg}{Whether you are including a linear model predicting
-the dispersion  parameter, phi, and/or for the response. If you are
-including models for both, pass option 'both'. If you only have an
-intercept for the outcome (i.e. a 1 in place of covariates), pass 'only'.
-If you only have intercepts for phi (such as a varying intercepts/random effects)
-model, pass the value "intercepts". To set priors on these intercepts,
-use the \code{extra-prior} option with the \link[brms:set_prior]{brms::set_prior} function (class="sd").
-If no model of any kind for phi, the default, pass 'none'.}
+\item{phi_reg}{Deprecated and ignored. Priors are now matched to the
+parameters in the formula, so there is no need to say whether \code{phi}
+is modeled. This argument will be removed in a future release.}
 
 \item{use_brm_multiple}{(T/F) Whether the model should use
 \link[brms:brm_multiple]{brms::brm_multiple} for multiple
@@ -63,18 +61,26 @@ Default is 5, which makes the prior weakly informative on the
 logit scale.}
 
 \item{intercept_prior_mean}{The mean of the Normal distribution prior
-for the intercept. By default is NULL, which means the intercept
-receives the same prior as \code{coef_prior_mean}. To zero out the
-intercept, set this parameter to 0 and \code{coef_prior_SD} to a
+for the intercept. If both this and \code{intercept_prior_SD} are NULL
+(the default), the intercept gets a \code{student_t(3, 0, 2.5)} prior on the
+logit scale, the same default \code{brms} gives a centered intercept. A
+non-centered intercept (\code{center = FALSE} or \code{0 + Intercept}) is a
+coefficient in \code{brms} and by default gets the coefficient prior instead.
+If only \code{intercept_prior_SD} is set, the mean is
+\code{coef_prior_mean}. To zero out the
+intercept, set this parameter to 0 and \code{intercept_prior_SD} to a
 very small number (0.01 or smaller). NOTE: the default intercept
-in \code{brms} is centered (mean-subtracted) by default. To use a
+in \code{brms} is centered: \code{brms} subtracts the predictor means internally, so
+the prior applies to the intercept at the means of the predictors whether
+or not you center them yourself. To use a
 traditional intercept, either add \code{0 + Intercept} to the
 formula or specify \code{center=FALSE} in the \code{bf} formula function for
 \code{brms}. See \code{\link[brms:brmsformula]{brms::brmsformula()}} for more info.}
 
 \item{intercept_prior_SD}{The SD of the Normal distribution prior
-for the intercept. By default is NULL, which means the intercept
-receives the same prior SD as \code{coef_prior_SD}.}
+for the intercept. If both this and \code{intercept_prior_mean} are NULL
+(the default), the intercept gets a \code{student_t(3, 0, 2.5)} prior. If
+only \code{intercept_prior_mean} is set, the SD is \code{coef_prior_SD}.}
 
 \item{phi_prior}{The mean parameter of the exponential prior on
 phi, which determines the dispersion of the beta distribution. The
@@ -92,7 +98,11 @@ the components of the response (continuous vs. degenerate).
 The default is 1 which puts equal probability on
 degenerate versus continuous responses. Likely only needs to be
 changed in a repeated sampling situation to stabilize the cutpoint
-locations across samples.}
+locations across samples. For \code{family = "zadr"}, the concentration of
+the Dirichlet prior on the zero-pattern probabilities instead: one
+positive number (default 1), or one per pattern. With more than a few
+categories the default is a strong prior; see "Composition models"
+below.}
 
 \item{phi_coef_prior_mean}{The mean of the Normal distribution prior on the
 regression coefficients for predicting phi, the dispersion parameter.
@@ -106,25 +116,26 @@ Default is 5, which makes the prior weakly informative on the
 exponential scale.}
 
 \item{phi_intercept_prior_mean}{The mean of the Normal distribution prior
-for the phi (dispersion) regression intercept. By default is NULL,
-which means the intercept
-receives the same prior as \code{phi_coef_prior_mean}. To zero out the
-intercept, set this parameter to 0 and \code{phi_coef_prior_SD} to a
-very small number (0.01 or smaller).}
+for the phi (dispersion) regression intercept, on the log scale. Only used
+if \code{phi} is modeled. If both this and \code{phi_intercept_prior_SD} are NULL
+(the default), the intercept gets a \code{student_t(3, 0, 2.5)} prior. If only
+\code{phi_intercept_prior_SD} is set, the mean is \code{phi_coef_prior_mean}. To
+zero out the intercept, set this parameter to 0 and
+\code{phi_intercept_prior_SD} to a very small number (0.01 or smaller).}
 
 \item{phi_intercept_prior_SD}{The SD of the Normal distribution prior
-for the phi (dispersion) regression intercept. By default is NULL,
-which means the intercept
-receives the same prior SD as \code{phi_coef_prior_SD}.}
+for the phi (dispersion) regression intercept. If only
+\code{phi_intercept_prior_mean} is set, the SD is \code{phi_coef_prior_SD}.}
 
 \item{extra_prior}{An additional prior, such as a prior for a specific
 regression coefficient, added to the outcome regression by passing one of the \code{brms}
-functions \link[brms:set_prior]{brms::set_prior} or \link[brms:set_prior]{brms::prior_string} with appropriate
-values.}
+functions \link[brms:set_prior]{brms::set_prior} or \link[brms:prior_string]{brms::prior_string} with appropriate
+values. A prior given here replaces the package's prior for the same
+parameter, if there is one.}
 
 \item{manual_prior}{If you want to set your own custom priors with \code{brms},
 use this option to pass any valid \code{brms} priors such as those created with
-\link[brms:set_prior]{brms::set_prior} or \link[brms:set_prior]{brms::prior_string}. Note that this option replaces
+\link[brms:set_prior]{brms::set_prior} or \link[brms:prior_string]{brms::prior_string}. Note that this option replaces
 any other priors set. Useful especially when doing something unorthodox
 like modeling cutpoints.}
 
@@ -141,6 +152,10 @@ not too large in absolute size).}
 
 \item{return_stancode}{If \code{TRUE}, will pass back the \emph{only} the Stan code for the
 model as a character vector rather than fitting the model.}
+
+\item{family}{The distribution of the response: \code{"ordbeta"} (the default)
+for ordered beta regression, or \code{"ordered_dirichlet"} or \code{"zadr"} for a
+composition with zeros. See "Composition models" below.}
 
 \item{...}{All other arguments passed on to the \code{brm} function}
 }
@@ -181,14 +196,95 @@ by default, all intercepts in brms are centered (the means are
 subtracted from the data). As a result, a prior set on the default
 intercept will have a different interpretation than a traditional
 intercept (i.e. the value of the outcome when the covariates are
-all zero). To change this setting, use the \code{\link[brms:brmsformula]{brms::bf()}} function
+all zero). To change this setting, use the \code{\link[brms:bf]{brms::bf()}} function
 as a wrapper around the formula with the option \code{center=FALSE} to
 set priors on a traditional non-centered intercept.
 
 Note that while \code{brms} also supports adding \code{0 + Intercept} to the
 formula to address this issue, \code{ordbetareg} does not support this
-syntax. Instead, use \code{center=FALSE} as an option to \code{\link[brms:brmsformula]{brms::bf()}}.
+syntax. Instead, use \code{center=FALSE} as an option to \code{\link[brms:bf]{brms::bf()}}.
+
+Priors are matched to the parameters the formula creates. Coefficients
+on the mean get the \verb{coef_prior_*} prior; a constant \code{phi} gets the
+\code{phi_prior} exponential prior, while a modeled \code{phi} (e.g. \code{phi ~ x} in
+\code{\link[brms:bf]{brms::bf()}}) gets the \verb{phi_coef_prior_*} prior on its coefficients; and
+the intercepts get the \verb{intercept_prior_*} and \verb{phi_intercept_prior_*}
+priors, or \code{student_t(3, 0, 2.5)} if those are not set. A model with only
+an intercept for the mean (e.g. \code{y ~ 1 + (1|group)}) needs no special
+options.
+
+For multivariate models built with \code{\link[brms:mvbf]{brms::mvbf()}} or \code{mvbind()}, every
+response without a family of its own is modeled with the ordered beta
+distribution and gets its own set of the priors above. Responses given a
+family, such as \code{bf(z ~ x, family = gaussian())}, are left to \code{brms} and
+its default priors.
 }
+\section{Composition models}{
+
+With \code{family = "ordered_dirichlet"} or \code{"zadr"}, the response is a
+composition: shares of a whole that sum to one, any of which may be
+exactly zero (e.g. budget shares or time use). Give it as one column per
+category, \code{cbind(y1, y2, y3) ~ x}, with every row summing to 1. Both models
+first draw which shares are nonzero, then the nonzero shares from a
+Dirichlet distribution whose means are a softmax of one linear predictor
+per category, taken over the nonzero categories only, and whose precision
+is \code{phi} (which can be modeled, e.g. \code{bf(cbind(y1, y2, y3) ~ x, phi ~ x)}).
+In both, the first column is the reference category: its linear predictor
+is zero, and every other category has its own coefficients (named
+\verb{mu<category>} in the output), relative to it. Reorder the columns in
+\code{cbind()} to choose another reference.
+\itemize{
+\item \code{"ordered_dirichlet"}: each category has a latent utility
+\eqn{z_k = \theta_k + \epsilon_k} with independent standard Gumbel
+errors, where \eqn{\theta_k} is the linear predictor that sets the
+category's mean share, so that the softmax of the linear predictors is
+the chance of each category having the largest utility. Category
+\eqn{k} is zero when it trails the best of the other categories by more
+than its threshold \eqn{c_k}, conditional on at least one category being
+nonzero. A covariate that raises a category's share relative to the
+reference also makes it less likely to be zero, and every category's
+chance of a zero, the reference's included, depends on the covariates.
+The thresholds are named \code{cut} plus the category's letter by column
+position (\code{cutA} for the first column, \code{cutB}, ...), with prior
+\code{normal(0, 3)}; a negative threshold means the category is present only
+when it leads the others by more than \eqn{-c_k}. With two categories the
+model is the ordered beta with cutpoints \eqn{-c_2} and \eqn{c_1}. When
+\code{init} is left at its default, the thresholds start at 1 and the other
+parameters at random. Limited to 10 categories.
+\item \code{"zadr"} (Bayesian zero-adjusted Dirichlet, after Tsagris and Stewart
+2018): the pattern of zeros follows fixed probabilities, one for each
+of the \eqn{2^K - 1} patterns with at least one nonzero share, whatever
+the covariates. They are estimated as positive weights named \code{pat} plus
+the letters of the nonzero categories by column position; use
+\code{\link[=zadr_patterns]{zadr_patterns()}} for the probabilities. Limited to 8 categories.
+
+Their prior is a symmetric Dirichlet with concentration
+\eqn{\alpha}, set by \code{dirichlet_prior} (default 1). It adds
+\eqn{\alpha} imaginary observations to each pattern, so the posterior
+mean of a pattern's probability is
+\eqn{(n_b + \alpha) / (N + (2^K - 1)\alpha)}, where \eqn{n_b} of the
+\eqn{N} observations have pattern \eqn{b}. The default is flat over the
+pattern probabilities, but it is not neutral: it expects most of the
+patterns to occur, and because each category is zero in nearly half of
+the patterns, it pulls every category's rate of zeros toward one half.
+Smaller values expect a few patterns to dominate. The number of
+patterns doubles with each category, and so does the prior's weight:
+the default adds 7 imaginary observations with 3 categories and 255
+with 8 categories. With more than 3 categories, \code{ordbetareg()} warns if
+\code{dirichlet_prior} is not set. A smaller value such as 0.1 often fits
+better; compare the fits with \code{\link[brms:loo]{brms::loo()}}. Below 1, an observation
+whose pattern occurs only once is influential, which can give high
+Pareto \eqn{k} values.
+}
+
+The coefficient, intercept and \code{phi} prior arguments apply to every
+category but the reference. \code{true_bounds} is not used, nor is
+\code{dirichlet_prior} for \code{"ordered_dirichlet"}. \code{\link[brms:posterior_predict]{brms::posterior_predict()}} and \code{\link[brms:posterior_epred]{brms::posterior_epred()}}
+return draws x observations x categories arrays, and \code{\link[brms:loo]{brms::loo()}} works
+as for any other model. Composition models cannot be part of a
+multivariate model.
+}
+
 \examples{
 # load survey data that comes with the package
 
@@ -226,4 +322,9 @@ data("ord_fit_mean")
 # access values of the coefficients
 
 summary(ord_fit_mean)
+}
+\references{
+Tsagris, M. and Stewart, C. (2018). A Dirichlet regression
+model for compositional data with zeros. \emph{Lobachevskii Journal of
+Mathematics}, 39(3), 398-412.
 }

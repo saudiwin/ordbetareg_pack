@@ -1,15 +1,16 @@
 Package: ordbetareg
 Type: Package
-Title: Ordered Beta Regression Models with 'brms'
-Version: 0.8
+Title: Ordered Beta and Ordered Dirichlet Regression Models with 'brms'
+Version: 1.0
 Authors@R: person(
   "Robert", "Kubinec",
   email = "bobkubinec@gmail.com",
   role = c("aut", "cre"),
   comment = c(ORCID = "0000-0001-6655-4119"))
-Description: Implements ordered beta regression models, which are for modeling continuous variables with upper and lower bounds, such as
-   survey sliders, dose-response relationships and indexes. For more information, see
-   Kubinec (2023) <doi:10.31235/osf.io/2sx6y>. The package is a front-end to the R package 'brms', which 
+Description: Implements convenience functions for the ordered beta regression model, and full Bayesian
+ versions of compositional models with 0 and 1 inflation, specifically ordered Dirichlet and zero-augmented Dirichlet regression (ZADR).
+ For more information on the ordered beta model, see
+   Kubinec (2023) <doi:10.31235/osf.io/2sx6y>. The ordered Dirichlet and ZADR are implemented via a front-end to the R package 'brms', which 
    facilitates a range of regression specifications, including hierarchical, dynamic and
    multivariate modeling.
 BugReports: https://github.com/saudiwin/ordbetareg_pack/issues
@@ -18,7 +19,6 @@ Encoding: UTF-8
 LazyData: true
 LazyDataCompression: xz
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
 Depends: 
     R (>= 3.5),
     brms (>= 2.18.0),
@@ -32,8 +32,14 @@ Imports:
     abind,
     checkmate,
     insight,
+    loo,
     rstantools
 Suggests: 
+    bayesplot (>= 1.16.0),
+    bslib (>= 0.6.0),
+    rstan,
+    shiny (>= 1.7.0),
+    testthat (>= 3.0.0),
     rmarkdown,
     quarto,
     knitr,
@@ -52,3 +58,5 @@ Suggests:
     DeclareDesign
 VignetteBuilder: 
     quarto
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1

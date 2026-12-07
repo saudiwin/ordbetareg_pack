@@ -8,18 +8,26 @@
 #' and will return accurate posterior predictive plots
 #' relative to the data.
 #'
+#' The discrete panel compares observed and predicted counts of the
+#' bottom, middle and top of the scale. Because the two cutpoints are free
+#' parameters, the predicted counts will match the data closely for almost
+#' any model, so this panel says little about fit on its own. For checks
+#' that can detect misfit, see [ppc_ordbeta_calibration()],
+#' [ppc_ordbeta_pav_residuals()] and [ppc_ordbeta_pit_ecdf()].
+#'
 #' @param model A fitted [ordbetareg] model.
 #' @param dv If you fit a model with multiple DVs/responses,
-#' pass the name of the DV as a character value.
-#' Note: this must be the same as the name of the column
-#' in the data used to fit the model.
+#' pass the name of the DV as a character value: either the name
+#' of the column in the data used to fit the model (e.g. `"y_1"`) or the
+#' response name `brms` uses for it (e.g. `"y1"`).
 #' @param type Default is "both" for creating both a
 #' discrete (bar) and continuous (density) plot. Can also be
 #' "discrete" for only the bar plot for discrete values (0/1) or
 #' "continuous" for continuous values (density plot).
 #' @param ndraws Number of posterior draws to use to calculate estimates and show in plot.
 #' Defaults to 10.
-#' @param cores Number of cores to use to produce posterior predictive distribution. Defaults to NULL or 1 core.
+#' @param cores Number of cores to use to produce posterior predictive distribution.
+#' Defaults to NULL, which uses the `mc.cores` option (1 core if unset).
 #' @param group A factor variable of the same number of
 #' rows as the data that is used to broduce grouped
 #' (faceted) plots of the posterior distribution.
@@ -59,6 +67,8 @@
 #'
 #' out_plots$discrete + ggplot2::ggtitle("New title")
 #'
+#' @seealso [ppc_ordbeta_calibration()], [ppc_ordbeta_pav_residuals()],
+#'   [ppc_ordbeta_pit_ecdf()]
 #' @export
 #' @import ggplot2
 #' @importFrom dplyr select
@@ -79,66 +89,32 @@ pp_check_ordbeta <- function(model=NULL,
 
     pred <- draw <- true <- NULL
 
-    # need to get posterior predictive distribution
+    # which response to plot: brms response name, data column, bounds
 
-    if(!is.null(dv)) {
+    d <- .resolve_dv(model, dv)
 
-      full_dist <- posterior_predict(model,ndraws=ndraws,cores=NULL,
-                                     resp=dv)
-    } else {
+    # need to get posterior predictive distribution. Fits made with
+    # ordbetareg <= 0.8 are refreshed here if their stored methods fail.
 
-      full_dist <- posterior_predict(model,ndraws=ndraws,cores=NULL)
+    pp <- .with_refresh(posterior_predict, model, ndraws=ndraws, cores=cores,
+                        resp=d$resp)
+    full_dist <- pp$value
+    model <- pp$model
 
-    }
+    outcome <- model$data[[d$col]]
 
-    if(!is.null(dv)) {
+    if(is.null(outcome_label)) {
 
-      outcome <- model$data[[dv]]
-
-    } else {
-
-      outcome <- model$data[[1]]
+      outcome_label <- d$col
 
     }
-
-    if(!is.null(outcome_label)) {
-
-      outcome_label <- outcome_label
-
-    } else {
-
-      if(!is.null(dv)) {
-
-        outcome_label <- dv
-
-      } else {
-
-        outcome_label <- names(model$data)[1]
-      }
-
-    }
-
-    this_star <- transformr::poly_star()
 
     if(reverse_bounds) {
 
         # revert to original scale
 
-        if(!is.null(dv)) {
-
-          l_bound <- model$lower_bound[[dv]]
-          up_bound <- model$upper_bound[[dv]]
-
-        } else {
-
-
-          l_bound <- model$lower_bound
-          up_bound <- model$upper_bound
-
-
-        }
-
-
+        l_bound <- .dv_bound(model$lower_bound, d)
+        up_bound <- .dv_bound(model$upper_bound, d)
 
 
         full_dist <- apply(full_dist, 1, function(c) {
@@ -242,7 +218,8 @@ pp_check_ordbeta <- function(model=NULL,
             stat_summary(fun.data=collapse_func,geom = "pointrange") +
             labs(y="Observed and Estimated Counts",
                  x=paste0("No. of Discrete and Continuous Observations in ", outcome_label),
-                 caption="Estimates are posterior medians with 5% and 95% high/low quantiles.\nCount of discrete values in data are represented by gray bars.") +
+                 caption=paste0("Estimates are posterior medians with 5% and 95% high/low quantiles.\nCount of discrete values in data are represented by gray bars.\n",
+                                "ppc_ordbeta_calibration() is a more robust measure of fit than this plot on its own.")) +
             ggtitle("Posterior Predictions for Types of Responses in Data",
                     subtitle=paste0("Outcome: ",outcome_label)) +
             theme_minimal()
@@ -262,34 +239,18 @@ pp_check_ordbeta <- function(model=NULL,
 
     if(type %in% c("both","continuous")) {
 
-      # need to change the posterior predict function to get the argument from ...
-      if(!is.null(dv)) {
+      # ntrys > 5 asks the family's posterior_predict method for draws
+      # from the continuous (beta) part only
 
-        cont_dist <- posterior_predict(model,ndraws=ndraws,cores=NULL,ntrys=100,
-                                       resp=dv)
-      } else {
-
-        cont_dist <- posterior_predict(model,ndraws=ndraws,cores=NULL,ntrys=100)
-      }
-
+      cont_dist <- posterior_predict(model,ndraws=ndraws,cores=cores,ntrys=100,
+                                     resp=d$resp)
 
       if(reverse_bounds) {
 
         # revert to original scale
 
-        if(!is.null(dv)) {
-
-          l_bound <- model$lower_bound[[dv]]
-          up_bound <- model$upper_bound[[dv]]
-
-        } else {
-
-
-          l_bound <- model$lower_bound
-          up_bound <- model$upper_bound
-
-
-        }
+        l_bound <- .dv_bound(model$lower_bound, d)
+        up_bound <- .dv_bound(model$upper_bound, d)
 
 
         cont_dist <- apply(cont_dist, 1, function(c) {
@@ -372,7 +333,7 @@ pp_check_ordbeta <- function(model=NULL,
 
       # add in facets if groups>1
 
-      if(length(unique(plot_data_bar$group))>1) {
+      if(length(unique(group))>1) {
 
         cont_plot <- cont_plot + facet_wrap(~group,
                                             scales=facet_scales)

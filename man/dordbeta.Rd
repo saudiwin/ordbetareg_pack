@@ -16,10 +16,10 @@ length is greater than 1, should be of length x.}
 \item{phi}{Value of the dispersion parameter. Should be strictly greater than 0. If
 length is greater than 1, should be of length x.}
 
-\item{cutpoints}{A vector of two numeric values for the cutpoints. Second value should}
-
-\item{log}{where to return the log density
+\item{cutpoints}{A vector of two numeric values for the cutpoints. Second value should
 be strictly greater than the first value.}
+
+\item{log}{where to return the log density}
 }
 \value{
 Returns a vector of length \code{x} of the density of the ordered beta distribution
@@ -32,6 +32,33 @@ the mean (\code{mu}), dispersion (\code{phi}) and cutpoints
 governing the ratio of degenerate (discrete) to continuous
 responses.
 }
+\details{
+The ordered beta distribution is a mixture of point masses at 0 and 1
+and a beta density on the open interval between them, so \code{dordbeta()}
+returns a probability for \code{x} equal to 0 or 1 and a density otherwise
+(see the Parameterization section for the notation):
+\deqn{f(0) = P(y = 0)}{f(0) = P(y = 0)}
+\deqn{f(1) = P(y = 1)}{f(1) = P(y = 1)}
+\deqn{f(x) = P(0 < y < 1) \, \mathrm{Beta}(x \mid \mu\phi, (1 - \mu)\phi), \quad 0 < x < 1}{f(x) = P(0 < y < 1) dbeta(x, mu phi, (1 - mu) phi), for 0 < x < 1}
+and \eqn{f(x) = 0}{f(x) = 0} outside \eqn{0 \le x \le 1}{0 <= x <= 1}.
+}
+\section{Parameterization}{
+
+Let \eqn{\eta = \mathrm{logit}(\mu)}{eta = qlogis(mu)} and let
+\eqn{k_1 < k_2}{k1 < k2} be the two \code{cutpoints}, both on the logit scale.
+Then
+\deqn{P(y = 0) = 1 - \mathrm{logit}^{-1}(\eta - k_1)}{P(y = 0) = 1 - plogis(eta - k1)}
+\deqn{P(y = 1) = \mathrm{logit}^{-1}(\eta - k_2)}{P(y = 1) = plogis(eta - k2)}
+\deqn{P(0 < y < 1) = \mathrm{logit}^{-1}(\eta - k_1) - \mathrm{logit}^{-1}(\eta - k_2)}{P(0 < y < 1) = plogis(eta - k1) - plogis(eta - k2)}
+and, given \eqn{0 < y < 1}{0 < y < 1}, \eqn{y} follows a beta distribution
+with mean \eqn{\mu}{mu} and precision \eqn{\phi}{phi}, that is
+\eqn{\mathrm{Beta}(\mu\phi, (1 - \mu)\phi)}{Beta(mu phi, (1 - mu) phi)}.
+
+In a model fit with \code{\link[=ordbetareg]{ordbetareg()}}, \eqn{\eta}{eta} is the linear predictor
+for the mean and the thresholds are the parameters \code{cutzero} and
+\code{cutzero + exp(cutone)}.
+}
+
 \examples{
 
 # examine density (likelihood) of different possible values
@@ -52,4 +79,7 @@ plot(x_dens, x)
 # prob of discrete 0 > prob of discrete 1
 
 x_dens[x==0] > x_dens[x==1]
+}
+\seealso{
+\code{\link[=pordbeta]{pordbeta()}}, \code{\link[=qordbeta]{qordbeta()}}, \code{\link[=rordbeta]{rordbeta()}}
 }

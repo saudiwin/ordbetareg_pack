@@ -1,0 +1,1007 @@
+---
+title: "Parameter recovery checks for ordbetareg"
+subtitle: "ordbetareg (development version), the shared-mean ordered Dirichlet and the Bayesian ZADR"
+date: today
+format:
+  html:
+    toc: true
+    embed-resources: true
+    code-fold: true
+    code-summary: "Code"
+execute:
+  warning: false
+  message: false
+params:
+  n_reps: 100
+  n_obs: 1000
+  chains: 2
+  iter: 1000
+  n_check: 40
+  seed: 20261202
+---
+
+## What this checks
+
+Four forms of the ordered beta model are checked against data simulated from
+known parameters:
+
+1. one outcome;
+2. two outcomes fit jointly (`mvbf()`);
+3. one outcome with a regression on the dispersion `phi`;
+4. two outcomes, each with a regression on `phi`.
+
+For each form, `r params$n_reps` datasets of `r params$n_obs` observations are
+simulated and each is fit with `ordbetareg()` under its default priors. A
+model recovers its parameters if the posterior means centre on the true values
+(bias near zero) and the 90% intervals contain the truth in about 90% of the
+replicates.
+
+The two composition models that `ordbetareg()` fits get the same check: the
+shared-mean ordered Dirichlet (`family = "ordered_dirichlet"`) and the
+Bayesian ZADR (`family = "zadr"`), Models 2 and 3b of
+`ordered_dirichlet_comparison.qmd` in the ordered Dirichlet project. Each is
+fit to data simulated from its own data-generating process, with three
+categories and one covariate. A further check confirms that the package
+computes the same log-likelihood as the original Stan programs.
+
+All replicates go through `ordbetareg()` itself, with
+`use_brm_multiple = TRUE, combine = FALSE`. So each model compiles once, the
+replicates run in parallel, and every replicate uses the package's own data
+preparation and priors. In the two-outcome forms the second outcome is
+simulated on a 0–10 scale and passed with `true_bounds`, so the per-response
+normalization is checked too.
+
+The last section looks at model fit rather than parameters. It shows the
+LOO-PIT for one replicate of each form. Then, as a reference, it runs the same
+check on a Gaussian regression, the wrong model for these data, fit to three
+datasets. The Gaussian passes on form 1's data and fails on the two datasets
+whose shape it cannot imitate. A second reference leaves out the `phi`
+regression on form 3's data, a subtler error. On `r params$n_check` datasets
+it compares how often the LOO-PIT, the LOO-PIT split by the `phi` covariate
+and a PSIS-LOO model comparison detect that error.
+
+To render, run `quarto render dev/recovery_simulations.qmd` from the package
+root. The settings are parameters, e.g. `-P n_reps:200`. The fits are cached in
+`dev/recovery_simulations_cache/` and rerun when the settings, the simulation
+code or any file in `R/` changes. The likelihood comparison also reruns when
+the reference Stan programs in `dev/stan/` change.
+
+```{r setup}
+library(brms)
+library(ggplot2)
+library(patchwork)
+
+pkgload::load_all("..", quiet = TRUE)   # the development version of ordbetareg
+stopifnot(packageVersion("bayesplot") >= "1.16.0")
+stopifnot(!is.null(cmdstanr::cmdstan_version(error_on_NA = FALSE)))
+
+# one worker per replicate, up to the number of cores less one; each fit runs
+# its chains one after another
+workers <- max(1, min(params$n_reps, parallel::detectCores() - 1))
+future::plan(future::multisession, workers = workers)
+
+# refit when the settings or the package code change
+cache_key <- list(params, unname(tools::md5sum(dir("../R", full.names = TRUE))))
+
+col_covered <- "#257de0"
+col_missed  <- "#f47230"
+col_text    <- "#191919"
+theme_set(
+  theme_minimal(base_size = 11) +
+    theme(panel.grid.minor = element_blank(),
+          strip.text = element_text(hjust = 0, face = "bold"),
+          legend.position = "bottom")
+)
+```
+
+## The simulated data
+
+Each outcome is drawn from the ordered beta distribution with mean
+$\mu_i = \operatorname{logit}^{-1}(\eta_i)$, dispersion $\phi_i$ and cutpoints
+$k_1 < k_2$:
+
+$$
+\begin{aligned}
+\eta_i &= \alpha + \beta_1 x_{1i} + \beta_2 x_{2i},
+  \qquad x_{1i} \sim N(0, 1), \quad x_{2i} \sim \text{Bernoulli}(0.5) \\
+P(y_i = 0) &= 1 - \operatorname{logit}^{-1}(\eta_i - k_1) \\
+P(y_i = 1) &= \operatorname{logit}^{-1}(\eta_i - k_2) \\
+y_i \mid 0 < y_i < 1 &\sim \text{Beta}\big(\mu_i \phi_i, (1 - \mu_i)\phi_i\big)
+\end{aligned}
+$$
+
+In forms 1 and 2 $\phi$ is constant. In forms 3 and 4
+$\log \phi_i = \gamma_0 + \gamma_1 x_{1i}$. `ordbetareg()` estimates the
+cutpoints as `cutzero` $= k_1$ and `cutone` $= \log(k_2 - k_1)$, so the true
+values below are on that scale. In the two-outcome forms both outcomes share
+the covariates but have their own coefficients, cutpoints and dispersion.
+
+```{r truth}
+resp_truth <- function(b, cut, phi = NULL, phi_b = NULL, scale = 1) {
+  list(b = b, cut = cut, phi = phi, phi_b = phi_b, scale = scale)
+}
+
+b_y1 <- c(Intercept = 0.5, x1 = 1, x2 = -0.75)
+b_y2 <- c(Intercept = -0.5, x1 = -0.5, x2 = 0.5)
+
+scenarios <- list(
+  single = list(
+    label = "1. One outcome",
+    formula = bf(y ~ x1 + x2),
+    truth = list(y = resp_truth(b_y1, cut = c(-2, 2), phi = 5))),
+  multi = list(
+    label = "2. Two outcomes",
+    formula = mvbf(bf(y1 ~ x1 + x2), bf(y2 ~ x1 + x2), rescor = FALSE),
+    truth = list(y1 = resp_truth(b_y1, cut = c(-2, 2), phi = 5),
+                 y2 = resp_truth(b_y2, cut = c(-1.5, 1), phi = 10, scale = 10))),
+  single_phi = list(
+    label = "3. One outcome, phi regression",
+    formula = bf(y ~ x1 + x2, phi ~ x1),
+    truth = list(y = resp_truth(b_y1, cut = c(-2, 2),
+                                phi_b = c(Intercept = 1.5, x1 = 0.5)))),
+  multi_phi = list(
+    label = "4. Two outcomes, phi regression",
+    formula = mvbf(bf(y1 ~ x1 + x2, phi ~ x1),
+                   bf(y2 ~ x1 + x2, phi ~ x1), rescor = FALSE),
+    truth = list(y1 = resp_truth(b_y1, cut = c(-2, 2),
+                                 phi_b = c(Intercept = 1.5, x1 = 0.5)),
+                 y2 = resp_truth(b_y2, cut = c(-1.5, 1), scale = 10,
+                                 phi_b = c(Intercept = 2, x1 = -0.4))))
+)
+
+# true values under the names brms gives the parameters
+truth_table <- function(truth) {
+  mv <- length(truth) > 1
+  out <- lapply(names(truth), function(r) {
+    t <- truth[[r]]
+    pre <- function(p) if (mv) paste0(p, "_", r) else p
+    phi <- if (is.null(t$phi_b)) {
+      data.frame(variable = pre("phi"), parameter = "phi", value = t$phi)
+    } else {
+      data.frame(variable = paste0(pre("b_phi"), "_", names(t$phi_b)),
+                 parameter = paste0("phi: ", names(t$phi_b)),
+                 value = unname(t$phi_b))
+    }
+    rbind(
+      data.frame(variable = paste0(pre("b"), "_", names(t$b)),
+                 parameter = paste0("mu: ", names(t$b)), value = unname(t$b)),
+      phi,
+      data.frame(variable = c(pre("cutzero"), pre("cutone")),
+                 parameter = c("cutzero (k1)", "cutone (log(k2 - k1))"),
+                 value = c(t$cut[1], log(diff(t$cut))))) |>
+      cbind(response = r)
+  })
+  out <- do.call(rbind, out)
+  out$label <- if (mv) paste0(out$response, " · ", out$parameter) else out$parameter
+  out$label <- factor(out$label, levels = unique(out$label))
+  out
+}
+
+truths <- do.call(rbind, lapply(scenarios, function(sc) {
+  cbind(form = sc$label, truth_table(sc$truth))
+}))
+knitr::kable(truths[, c("form", "response", "parameter", "variable", "value")],
+             row.names = FALSE, digits = 3,
+             col.names = c("Form", "Outcome", "Parameter", "brms name", "True value"))
+```
+
+```{r helpers}
+simulate_data <- function(truth, n) {
+  d <- data.frame(x1 = rnorm(n), x2 = rbinom(n, 1, 0.5))
+  for (r in names(truth)) {
+    t <- truth[[r]]
+    eta <- t$b[["Intercept"]] + t$b[["x1"]] * d$x1 + t$b[["x2"]] * d$x2
+    phi <- if (is.null(t$phi_b)) {
+      t$phi
+    } else {
+      exp(t$phi_b[["Intercept"]] + t$phi_b[["x1"]] * d$x1)
+    }
+    d[[r]] <- t$scale * rordbeta(n, mu = plogis(eta), phi = phi, cutpoints = t$cut)
+  }
+  d
+}
+
+summarise_fit <- function(fit, variables) {
+  posterior::summarise_draws(
+    as_draws_df(fit, variable = variables),
+    "mean", ~posterior::quantile2(.x, probs = c(0.05, 0.95)), "rhat")
+}
+
+n_divergent <- function(fit) {
+  np <- nuts_params(fit)
+  sum(np$Value[np$Parameter == "divergent__"])
+}
+
+# simulate the replicates, fit them all with one ordbetareg() call, and keep
+# the posterior summaries plus the first fit and dataset for the LOO-PIT
+run_scenario <- function(sc, seed, n_reps = params$n_reps, n_obs = params$n_obs) {
+  set.seed(seed)
+  data_list <- replicate(n_reps, simulate_data(sc$truth, n_obs), simplify = FALSE)
+  start <- Sys.time()
+  fits <- ordbetareg(sc$formula, data = data_list,
+                     true_bounds = lapply(sc$truth, function(t) c(0, t$scale)),
+                     use_brm_multiple = TRUE, combine = FALSE,
+                     chains = params$chains, iter = params$iter, cores = 1,
+                     refresh = 0, silent = 2, seed = seed)
+  minutes <- as.numeric(Sys.time() - start, units = "mins")
+  truth <- truth_table(sc$truth)
+  est <- do.call(rbind, lapply(seq_along(fits), function(i) {
+    cbind(rep = i, summarise_fit(fits[[i]], truth$variable))
+  }))
+  est <- merge(truth, est, by = "variable")
+  est$covered <- est$q5 <= est$value & est$value <= est$q95
+  list(estimates = est, truth = truth, minutes = minutes,
+       divergent = vapply(fits, n_divergent, numeric(1)),
+       zeros = mean(vapply(data_list, function(d) mean(d[[names(sc$truth)[1]]] == 0), 1)),
+       ones = mean(vapply(data_list, function(d) {
+         mean(d[[names(sc$truth)[1]]] == sc$truth[[1]]$scale)
+       }, 1)),
+       fit = fits[[1]], data = data_list[[1]])
+}
+
+recovery_table <- function(res) {
+  est <- res$estimates
+  out <- do.call(rbind, lapply(split(est, est$label, drop = TRUE), function(e) {
+    data.frame(label = e$label[1], value = e$value[1],
+               estimate = mean(e$mean),
+               bias = mean(e$mean - e$value),
+               rmse = sqrt(mean((e$mean - e$value)^2)),
+               width = mean(e$q95 - e$q5),
+               coverage = mean(e$covered),
+               max_rhat = max(e$rhat))
+  }))
+  out[order(out$label), ]
+}
+
+show_recovery <- function(res) {
+  tab <- recovery_table(res)
+  knitr::kable(tab, row.names = FALSE, digits = 3,
+               col.names = c("Parameter", "True value", "Mean estimate", "Bias",
+                             "RMSE", "Mean 90% width", "Coverage", "Max R-hat"))
+}
+
+recovery_plot <- function(res) {
+  est <- res$estimates
+  est$rank <- ave(est$mean, est$label, FUN = function(m) rank(m, ties.method = "first"))
+  est$covered <- factor(est$covered, levels = c(TRUE, FALSE),
+                        labels = c("Covers the truth", "Misses the truth"))
+  ggplot(est, aes(rank, mean, ymin = q5, ymax = q95,
+                  colour = covered, shape = covered)) +
+    geom_linerange(linewidth = 0.3) +
+    geom_point(size = 0.8) +
+    geom_hline(aes(yintercept = value), colour = col_text,
+               linetype = "dashed", linewidth = 0.4) +
+    facet_wrap(~label, scales = "free_y", ncol = 3) +
+    scale_colour_manual(values = c(col_covered, col_missed), drop = FALSE,
+                        name = "90% interval") +
+    scale_shape_manual(values = c(16, 17), drop = FALSE, name = "90% interval") +
+    labs(x = "Replicates, sorted by posterior mean",
+         y = "Posterior mean and 90% interval",
+         caption = "Dashed line: true value") +
+    theme(axis.text.x = element_blank(), panel.grid.major.x = element_blank())
+}
+
+fit_notes <- function(res) {
+  sprintf(paste0("Zeros: %.0f%% and ones: %.0f%% of the first outcome on average. ",
+                 "Largest R-hat over all replicates: %.3f. Divergent transitions: %d ",
+                 "in %d of %d replicates. Fitting time: %.1f minutes."),
+          100 * res$zeros, 100 * res$ones, max(res$estimates$rhat),
+          as.integer(sum(res$divergent)), sum(res$divergent > 0),
+          length(res$divergent), res$minutes)
+}
+```
+
+## Form 1: one outcome
+
+```{r fit-single}
+#| cache: true
+#| cache.extra: !expr list(cache_key, knitr::knit_code$get(c("truth", "helpers")))
+res_single <- run_scenario(scenarios$single, seed = params$seed + 1)
+```
+
+`r fit_notes(res_single)`
+
+```{r}
+show_recovery(res_single)
+```
+
+```{r}
+#| fig-width: 9
+#| fig-height: 5
+recovery_plot(res_single)
+```
+
+## Form 2: two outcomes
+
+`y2` is simulated on a 0–10 scale and normalized with
+`true_bounds = list(y1 = c(0, 1), y2 = c(0, 10))`.
+
+```{r fit-multi}
+#| cache: true
+#| cache.extra: !expr list(cache_key, knitr::knit_code$get(c("truth", "helpers")))
+res_multi <- run_scenario(scenarios$multi, seed = params$seed + 2)
+```
+
+`r fit_notes(res_multi)`
+
+```{r}
+show_recovery(res_multi)
+```
+
+```{r}
+#| fig-width: 9
+#| fig-height: 9
+recovery_plot(res_multi)
+```
+
+## Form 3: one outcome, phi regression
+
+```{r fit-single-phi}
+#| cache: true
+#| cache.extra: !expr list(cache_key, knitr::knit_code$get(c("truth", "helpers")))
+res_single_phi <- run_scenario(scenarios$single_phi, seed = params$seed + 3)
+```
+
+`r fit_notes(res_single_phi)`
+
+```{r}
+show_recovery(res_single_phi)
+```
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6
+recovery_plot(res_single_phi)
+```
+
+## Form 4: two outcomes, phi regression
+
+```{r fit-multi-phi}
+#| cache: true
+#| cache.extra: !expr list(cache_key, knitr::knit_code$get(c("truth", "helpers")))
+res_multi_phi <- run_scenario(scenarios$multi_phi, seed = params$seed + 4)
+```
+
+`r fit_notes(res_multi_phi)`
+
+```{r}
+show_recovery(res_multi_phi)
+```
+
+```{r}
+#| fig-width: 9
+#| fig-height: 11
+recovery_plot(res_multi_phi)
+```
+
+## Two compositional models
+
+`ordbetareg()` fits two models for compositions with zeros: the shared-mean
+ordered Dirichlet (`family = "ordered_dirichlet"`) and the Bayesian ZADR
+(`family = "zadr"`), Models 2 and 3b of `ordered_dirichlet_comparison.qmd`.
+Each gets `r params$n_reps` datasets of `r params$n_obs` compositions over
+$K = 3$ categories $a, b, c$, with an intercept and one covariate
+$x_{1} \sim N(0, 1)$, so $\mathbf{x}_i = (1, x_{1i})$. They are fit like the
+ordered beta forms, with the package's default priors.
+
+**Shared-mean ordered Dirichlet.** With $\boldsymbol{\theta}_i =
+\boldsymbol{\beta}^\top \mathbf{x}_i$, the first category as reference
+($\boldsymbol{\beta}_{\cdot 1} = \mathbf{0}$, so $\theta_{i1} = 0$), and
+$\boldsymbol{\mu}_i =
+\operatorname{softmax}(\boldsymbol{\theta}_i)$, category $k$ is active with
+probability $\rho_{ik} = \operatorname{logit}^{-1}(\theta_{ik} - \tau_k)$,
+independently across categories but conditional on at least one being active.
+If only one category is active it takes the whole composition. Otherwise the
+active categories follow a Dirichlet with concentrations
+$\phi_i \tilde{\mu}_{ik}$, where $\tilde{\mu}_{ik}$ is $\mu_{ik}$ renormalized
+over the active set and $\log \phi_i = \boldsymbol{\delta}^\top \mathbf{x}_i$.
+The comparison doc's Model 2 pins only the last intercept and leaves every
+category's slopes free. The package instead uses a reference category, as the
+ZADR does, so the reference's chance of being active,
+$\operatorname{logit}^{-1}(-\tau_1)$, does not depend on the covariates. The
+formula is `bf(cbind(a, b, c) ~ x1, phi ~ x1)`; `ordbetareg()` calls the
+category coefficients `mub` and `muc` and the thresholds `tauA`, `tauB` and
+`tauC`, by column position.
+
+**Bayesian ZADR.** Each composition's zero pattern, meaning which categories
+are non-zero, is drawn from fixed probabilities $\boldsymbol{\theta}$ over the
+$2^K - 1 = 7$ non-empty patterns, whatever the covariates. The non-zero
+categories then follow a Dirichlet with concentrations $\phi \tilde{\mu}_{ik}$,
+with $\boldsymbol{\mu}_i = \operatorname{softmax}(\boldsymbol{\beta}^\top
+\mathbf{x}_i)$ and the first category as reference ($\boldsymbol{\beta}_{\cdot 1}
+= \mathbf{0}$). The formula is `cbind(a, b, c) ~ x1`. `ordbetareg()` estimates
+$\boldsymbol{\theta}$ as one positive weight per pattern (`patA`, `patB`,
+`patAB`, ...), with gamma(1, 1) priors that make $\boldsymbol{\theta}$
+Dirichlet(1), and the check below uses the normalized weights, as
+`zadr_patterns()` does. The rarest pattern has probability 0.05, so all seven
+appear in every dataset of `r params$n_obs`.
+
+```{r compositional}
+rdirichlet1 <- function(alpha) {
+  g <- rgamma(length(alpha), alpha)
+  g / sum(g)
+}
+softmax <- function(v) exp(v - max(v)) / sum(exp(v - max(v)))
+
+# one composition given its active categories: the whole share to a single
+# active category, otherwise a Dirichlet over the active ones. A draw is
+# repeated in the rare case that a share underflows to exactly 0, which would
+# change the zero pattern.
+fill_row <- function(active, eta, phi) {
+  y <- numeric(length(active))
+  if (sum(active) == 1) {
+    y[active] <- 1
+  } else {
+    repeat {
+      draw <- rdirichlet1(phi * softmax(eta[active]))
+      if (all(draw > 0)) break
+    }
+    y[active] <- draw
+  }
+  y
+}
+
+as_data <- function(Y, x1) {
+  data.frame(a = Y[, 1], b = Y[, 2], c = Y[, 3], x1 = x1)
+}
+
+simulate_od <- function(truth, n) {
+  X <- cbind(1, x1 = rnorm(n))
+  theta <- X %*% truth$beta
+  phi <- exp(drop(X %*% truth$delta))
+  K <- ncol(theta)
+  Y <- t(vapply(seq_len(n), function(i) {
+    rho <- plogis(theta[i, ] - truth$tau)
+    repeat {
+      active <- runif(K) < rho
+      if (any(active)) break
+    }
+    fill_row(active, theta[i, ], phi[i])
+  }, numeric(K)))
+  as_data(Y, X[, 2])
+}
+
+# the non-empty zero patterns in the package's order: pattern b has category
+# k active when bit k - 1 of b is set, i.e. {a}, {b}, {a,b}, {c}, ...
+patterns <- as.matrix(expand.grid(a = c(FALSE, TRUE), b = c(FALSE, TRUE),
+                                  c = c(FALSE, TRUE)))[-1, ]
+pattern_label <- function(p) paste0("{", paste(names(p)[p], collapse = ","), "}")
+pattern_weight <- function(p) paste0("pat", paste(toupper(names(p)[p]), collapse = ""))
+
+simulate_zadr <- function(truth, n) {
+  X <- cbind(1, x1 = rnorm(n))
+  eta <- X %*% truth$beta
+  b <- sample(nrow(patterns), n, replace = TRUE, prob = truth$theta)
+  Y <- t(vapply(seq_len(n), function(i) fill_row(patterns[b[i], ], eta[i, ], truth$phi),
+                numeric(ncol(eta))))
+  as_data(Y, X[, 2])
+}
+
+od_truth <- list(beta = rbind(c(0, -0.5, 0.5),      # k = 1 is the reference
+                              c(0, -1, 0.5)),
+                 tau = c(-0.5, 0, 0.5),
+                 delta = c(1.5, 0.3))
+zadr_truth <- list(beta = rbind(c(0, 0.5, -0.5),     # k = 1 is the reference
+                                c(0, 1, -0.5)),
+                   phi = 10,
+                   # {a}, {b}, {a,b}, {c}, {a,c}, {b,c}, {a,b,c}
+                   theta = c(0.05, 0.05, 0.15, 0.10, 0.15, 0.20, 0.30))
+
+as_truth <- function(variable, parameter, value) {
+  data.frame(variable = variable, parameter = parameter, value = value,
+             label = factor(parameter, levels = parameter))
+}
+od_tab <- as_truth(
+  c("b_mub_Intercept", "b_muc_Intercept", "b_mub_x1", "b_muc_x1",
+    "tauA", "tauB", "tauC", "b_phi_Intercept", "b_phi_x1"),
+  c("mu: Intercept, b", "mu: Intercept, c", "mu: x1, b", "mu: x1, c",
+    "tau, a", "tau, b", "tau, c", "phi: Intercept", "phi: x1"),
+  c(od_truth$beta[1, 2:3], od_truth$beta[2, 2:3], od_truth$tau, od_truth$delta))
+zadr_tab <- as_truth(
+  c("b_mub_Intercept", "b_muc_Intercept", "b_mub_x1", "b_muc_x1", "phi",
+    paste0("theta_", apply(patterns, 1, pattern_weight))),
+  c("mu: Intercept, b", "mu: Intercept, c", "mu: x1, b", "mu: x1, c", "phi",
+    paste("theta: pattern", apply(patterns, 1, pattern_label))),
+  c(zadr_truth$beta[1, 2:3], zadr_truth$beta[2, 2:3], zadr_truth$phi,
+    zadr_truth$theta))
+
+# posterior summaries, with the ZADR pattern weights normalized to
+# probabilities (theta_<weight>)
+summarise_comp <- function(fit, variables) {
+  dr <- posterior::as_draws_df(fit)
+  w <- grep("^pat[A-Z]+$", posterior::variables(dr), value = TRUE)
+  if (length(w)) {
+    wm <- unclass(posterior::as_draws_matrix(posterior::subset_draws(dr, variable = w)))
+    theta <- as.data.frame(wm / rowSums(wm))
+    names(theta) <- paste0("theta_", w)
+    theta <- posterior::as_draws_df(cbind(theta, .chain = dr$.chain,
+                                          .iteration = dr$.iteration, .draw = dr$.draw))
+    dr <- posterior::bind_draws(dr, theta, along = "variable")
+  }
+  posterior::summarise_draws(
+    posterior::subset_draws(dr, variable = variables),
+    "mean", ~posterior::quantile2(.x, probs = c(0.05, 0.95)), "rhat")
+}
+
+run_compositional <- function(formula, family, simulate, truth, tab, seed,
+                              n_reps = params$n_reps, n_obs = params$n_obs) {
+  set.seed(seed)
+  data_list <- replicate(n_reps, simulate(truth, n_obs), simplify = FALSE)
+  start <- Sys.time()
+  fits <- ordbetareg(formula, data = data_list, family = family,
+                     use_brm_multiple = TRUE, combine = FALSE,
+                     chains = params$chains, iter = params$iter, cores = 1,
+                     refresh = 0, silent = 2, seed = seed)
+  minutes <- as.numeric(Sys.time() - start, units = "mins")
+  est <- do.call(rbind, lapply(seq_along(fits), function(i) {
+    cbind(rep = i, summarise_comp(fits[[i]], tab$variable))
+  }))
+  est <- merge(tab, est, by = "variable")
+  est$covered <- est$q5 <= est$value & est$value <= est$q95
+  list(estimates = est, minutes = minutes,
+       divergent = vapply(fits, n_divergent, numeric(1)),
+       fit = fits[[1]], data = data_list[[1]])
+}
+
+compositional_notes <- function(res) {
+  Y <- as.matrix(res$data[c("a", "b", "c")])
+  n_active <- tabulate(rowSums(Y > 0), ncol(Y)) / nrow(Y)
+  sprintf(paste0("Rows with one, two and three non-zero categories in the first ",
+                 "dataset: %s. Largest R-hat over all replicates: %.3f. ",
+                 "Divergent transitions: %d in %d of %d replicates. ",
+                 "Fitting time: %.1f minutes."),
+          paste0(round(100 * n_active), "%", collapse = ", "),
+          max(res$estimates$rhat), as.integer(sum(res$divergent)),
+          sum(res$divergent > 0), length(res$divergent), res$minutes)
+}
+
+knitr::kable(
+  rbind(cbind(model = "Ordered Dirichlet (shared mean)", od_tab[, 1:3]),
+        cbind(model = "Bayesian ZADR", zadr_tab[, 1:3])),
+  row.names = FALSE, digits = 3,
+  col.names = c("Model", "Name", "Parameter", "True value"))
+```
+
+### Shared-mean ordered Dirichlet
+
+```{r fit-od}
+#| cache: true
+#| cache.extra: !expr list(cache_key, knitr::knit_code$get(c("helpers", "compositional")))
+res_od <- run_compositional(bf(cbind(a, b, c) ~ x1, phi ~ x1), "ordered_dirichlet",
+                            simulate_od, od_truth, od_tab, seed = params$seed + 7)
+```
+
+`r compositional_notes(res_od)`
+
+```{r}
+show_recovery(res_od)
+```
+
+```{r}
+#| fig-width: 9
+#| fig-height: 8
+recovery_plot(res_od)
+```
+
+### Bayesian ZADR
+
+```{r fit-zadr}
+#| cache: true
+#| cache.extra: !expr list(cache_key, knitr::knit_code$get(c("helpers", "compositional")))
+res_zadr <- run_compositional(cbind(a, b, c) ~ x1, "zadr",
+                              simulate_zadr, zadr_truth, zadr_tab,
+                              seed = params$seed + 8)
+```
+
+`r compositional_notes(res_zadr)`
+
+```{r}
+show_recovery(res_zadr)
+```
+
+```{r}
+#| fig-width: 9
+#| fig-height: 8
+recovery_plot(res_zadr)
+```
+
+### Same likelihood as the original Stan code
+
+The package writes these models as `brms` custom families, so its Stan code
+differs from the comparison's: `brms` passes one parameter at a time, and a
+short wrapper collects them for the original likelihood functions. The
+log-likelihood that `loo()` and model comparisons use is computed again in R.
+This check compares that R log-likelihood (`log_lik()` on the first
+replicate's fit) with the likelihood functions of the original Stan programs,
+copied unchanged into `dev/stan/`. It evaluates them in CmdStan for 20
+posterior draws and every observation, at the same parameter values (for the
+ordered Dirichlet, with the reference category's $\theta$ set to 0).
+
+```{r loglik-check}
+#| cache: true
+#| cache.extra: !expr list(cache_key, tools::md5sum(dir("stan", full.names = TRUE)), knitr::knit_code$get(c("helpers", "compositional")))
+# evaluate one of the original Stan functions in CmdStan, once per row of `data`
+eval_stan <- function(stan_file, call, declarations, data) {
+  code <- readLines(stan_file)
+  functions <- code[grep("^functions", code):(grep("^data", code) - 1)]
+  program <- c(functions, "data {", "  int M;", "  int K;", declarations, "}",
+               "generated quantities {", "  vector[M] lp;",
+               sprintf("  for (m in 1:M) lp[m] = %s;", call), "}")
+  model <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(program, dir = tempdir()),
+                                   dir = tempdir(), quiet = TRUE)
+  fit <- model$sample(data = data, fixed_param = TRUE, chains = 1,
+                      iter_sampling = 1, sig_figs = 18, refresh = 0,
+                      show_messages = FALSE)
+  as.vector(fit$draws("lp", format = "matrix"))
+}
+
+compare_loglik <- function(res, n_draws = 20) {
+  fit <- res$fit
+  d <- res$data
+  ll <- log_lik(fit)
+  draws <- as.data.frame(as_draws_df(fit))
+  set.seed(1)
+  grid <- expand.grid(s = sample(nrow(draws), n_draws), i = seq_len(nrow(d)))
+  p <- draws[grid$s, ]
+  x <- d$x1[grid$i]
+  Y <- as.matrix(d[grid$i, c("a", "b", "c")])
+  if (fit$family$name == "ordered_dirichlet") {
+    ref <- eval_stan(
+      "stan/ordered_dirichlet_shared.stan",
+      "ordered_dirichlet_shared_lpdf(y[m] | theta[m], phi[m], tau[m])",
+      "  array[M] vector[K] y; array[M] vector[K] theta; vector[M] phi; array[M] vector[K] tau;",
+      list(M = nrow(grid), K = 3, y = Y,
+           theta = cbind(0, p$b_mub_Intercept + p$b_mub_x1 * x,
+                         p$b_muc_Intercept + p$b_muc_x1 * x),
+           phi = exp(p$b_phi_Intercept + p$b_phi_x1 * x),
+           tau = cbind(p$tauA, p$tauB, p$tauC)))
+  } else {
+    w <- as.matrix(p[apply(patterns, 1, pattern_weight)])
+    b <- apply(Y > 0, 1, function(on) sum(2^(which(on) - 1)))
+    mu <- t(apply(cbind(0, p$b_mub_Intercept + p$b_mub_x1 * x,
+                        p$b_muc_Intercept + p$b_muc_x1 * x), 1, softmax))
+    ref <- eval_stan(
+      "stan/zadr_bayes.stan",
+      "zadr_lpdf(y[m] | mu[m], phi[m], log_theta[m])",
+      "  array[M] vector[K] y; array[M] vector[K] mu; vector[M] phi; vector[M] log_theta;",
+      list(M = nrow(grid), K = 3, y = Y, mu = mu, phi = p$phi,
+           log_theta = log(w[cbind(seq_len(nrow(grid)), b)] / rowSums(w))))
+  }
+  data.frame(evaluations = nrow(grid),
+             max_abs_diff = max(abs(ref - ll[cbind(grid$s, grid$i)])))
+}
+
+loglik_check <- rbind(cbind(model = "Ordered Dirichlet (shared mean)", compare_loglik(res_od)),
+                      cbind(model = "Bayesian ZADR", compare_loglik(res_zadr)))
+```
+
+```{r}
+knitr::kable(loglik_check, row.names = FALSE, digits = 15,
+             col.names = c("Model", "Draw-observation pairs",
+                           "Largest absolute difference"))
+```
+
+## Coverage across all checks
+
+```{r coverage}
+results <- list(res_single, res_multi, res_single_phi, res_multi_phi)
+coverage_sets <- c(
+  setNames(results, vapply(scenarios, function(sc) sc$label, "")),
+  list("5. Ordered Dirichlet (shared mean)" = res_od, "6. Bayesian ZADR" = res_zadr))
+coverage <- do.call(rbind, Map(function(res, form) {
+  cbind(form = form, recovery_table(res))
+}, coverage_sets, names(coverage_sets)))
+# one y position per model and parameter, so each panel keeps its own order
+coverage$key <- factor(paste(coverage$form, coverage$label, sep = "|"),
+                       levels = rev(paste(coverage$form, coverage$label, sep = "|")))
+
+# range that 95% of coverage estimates fall in when the true coverage is 90%
+band <- qbinom(c(0.025, 0.975), params$n_reps, 0.9) / params$n_reps
+n_outside <- sum(coverage$coverage < band[1] | coverage$coverage > band[2])
+```
+
+With `r params$n_reps` replicates, a parameter whose intervals have exactly
+90% coverage shows an observed coverage between `r band[1]` and `r band[2]`
+95% of the time (shaded band). Of the `r nrow(coverage)` parameters across the
+six checks, about `r round(0.05 * nrow(coverage), 1)` would fall outside the
+band by chance; `r n_outside` do.
+
+```{r}
+#| fig-width: 9
+#| fig-height: 11
+ggplot(coverage, aes(coverage, key)) +
+  annotate("rect", xmin = band[1], xmax = band[2], ymin = -Inf, ymax = Inf,
+           fill = "grey85") +
+  geom_vline(xintercept = 0.9, linetype = "dashed", colour = col_text,
+             linewidth = 0.4) +
+  geom_point(colour = col_covered, size = 2) +
+  facet_wrap(~form, scales = "free_y", ncol = 2) +
+  scale_x_continuous(limits = c(min(band[1], coverage$coverage) - 0.02, 1),
+                     labels = scales::percent) +
+  scale_y_discrete(labels = function(x) sub("^[^|]*[|]", "", x)) +
+  labs(x = "Share of replicates whose 90% interval contains the truth", y = NULL,
+       caption = "Dashed line: 90%. Band: expected range from simulation noise alone.")
+```
+
+## LOO-PIT checks
+
+`ppc_ordbeta_pit_ecdf()` plots the empirical CDF of the LOO-PIT values minus
+the uniform CDF. If the model's predictive distributions are calibrated, the
+PIT values are uniform and the line stays near zero. With the default
+`method = "correlated"`, bayesplot runs a uniformity test that allows for
+dependence between the LOO-PIT values (Tesso and Vehtari 2026). It prints the
+p-value on the plot and marks the stretches that drive a rejection in red, at
+$\alpha = 0.01$ here. Zeros and ones get randomized PIT values within the jump
+of the CDF, so the whole outcome is checked in one plot. Each panel uses the
+first replicate of a form, fit with the correct model.
+
+```{r pit-correct}
+#| fig-width: 10
+#| fig-height: 7
+pit_plots <- unlist(lapply(seq_along(results), function(k) {
+  sc <- scenarios[[k]]
+  mv <- length(sc$truth) > 1
+  lapply(names(sc$truth), function(r) {
+    ppc_ordbeta_pit_ecdf(results[[k]]$fit, dv = if (mv) r, loo = TRUE, seed = 1) +
+      labs(title = sc$label)
+  })
+}), recursive = FALSE)
+wrap_plots(pit_plots, ncol = 3)
+```
+
+### Reference: a Gaussian regression
+
+To see what a failed check looks like, `y ~ x1 + x2` is also fit with a
+Gaussian outcome, the misspecified model, to three datasets:
+
+- **Form 1:** the first dataset of form 1, behind the top-left panel above.
+- **Concentrated middle:** as form 1 but with $\phi = 30$, so the continuous
+  values cluster tightly between the point masses at 0 and 1.
+- **Skewed:** as form 1 but with intercept 2, so the mean is near 1 and many
+  values are exactly 1.
+
+The Gaussian LOO-PIT is the predictive CDF
+$\Phi\big((y_i - \mu_{is}) / \sigma_s\big)$ averaged over draws $s$ with PSIS-LOO
+weights. This is the same construction `ppc_ordbeta_pit_ecdf()` uses with the
+ordered beta CDF, and both go to `bayesplot::ppc_pit_ecdf()` with the same
+settings. The ordered beta fits for the two new datasets come from one
+`ordbetareg()` call, as above.
+
+```{r fit-reference}
+#| cache: true
+#| cache.extra: !expr list(cache_key, knitr::knit_code$get(c("truth", "helpers")))
+set.seed(params$seed + 5)
+ref_truth <- list(
+  "Concentrated middle" = list(y = resp_truth(b_y1, cut = c(-2, 2), phi = 30)),
+  "Skewed" = list(y = resp_truth(c(Intercept = 2, x1 = 1, x2 = -0.75),
+                                 cut = c(-2, 2), phi = 5)))
+ref_data <- c(list("Form 1" = res_single$data),
+              lapply(ref_truth, simulate_data, n = params$n_obs))
+
+ref_ordbeta <- c(
+  list("Form 1" = res_single$fit),
+  setNames(ordbetareg(y ~ x1 + x2, data = ref_data[-1],
+                      use_brm_multiple = TRUE, combine = FALSE,
+                      chains = params$chains, iter = params$iter, cores = 1,
+                      refresh = 0, silent = 2, seed = params$seed),
+           names(ref_truth)))
+ref_gaussian <- setNames(
+  brm_multiple(y ~ x1 + x2, data = ref_data, family = gaussian(), combine = FALSE,
+               chains = params$chains, iter = params$iter, cores = 1,
+               refresh = 0, silent = 2, seed = params$seed),
+  names(ref_data))
+```
+
+```{r pit-gaussian}
+gaussian_loo_pit <- function(fit) {
+  y <- fit$data$y
+  ll <- log_lik(fit)
+  chain_id <- rep(seq_len(nchains(fit)), each = nrow(ll) / nchains(fit))
+  psis_obj <- loo::psis(-ll, r_eff = loo::relative_eff(exp(ll), chain_id = chain_id))
+  w <- exp(weights(psis_obj, log = TRUE, normalize = TRUE))
+  mu <- posterior_linpred(fit)
+  sigma <- as.vector(as_draws_matrix(fit, variable = "sigma"))
+  Y <- matrix(y, nrow(mu), ncol(mu), byrow = TRUE)
+  colSums(w * pnorm(Y, mean = mu, sd = sigma))
+}
+
+set.seed(1)
+ref_summary <- do.call(rbind, lapply(names(ref_data), function(v) {
+  y <- ref_data[[v]]$y
+  pred <- posterior_predict(ref_gaussian[[v]], ndraws = 500)
+  data.frame(data = v, zeros = mean(y == 0), ones = mean(y == 1),
+             outside = mean(pred < 0 | pred > 1))
+}))
+knitr::kable(ref_summary, digits = 2, row.names = FALSE,
+             col.names = c("Data", "Share of zeros", "Share of ones",
+                           "Gaussian predictions outside [0, 1]"))
+```
+
+On form 1's data the Gaussian **passes**. It puts
+`r round(100 * ref_summary$outside[1])`% of its predictions outside [0, 1], but
+those tails do the job of the point masses: an observed zero gets the
+Gaussian's probability of a value at or below 0, which varies with the
+covariates. As a result its PIT values come out close to uniform. In effect
+the Gaussian behaves like a censored normal, and these data are not far from
+one. A clean LOO-PIT shows that a model's predictions are calibrated overall.
+It does not show that the model is the right one.
+
+On the other two datasets the Gaussian cannot imitate the shape of the data.
+A spread wide enough to reach the point masses is too wide for a concentrated
+middle, so the PIT values bunch up near 0.5. A symmetric distribution
+misplaces a skewed one. In both cases the check fails clearly, while the
+ordered beta passes. The two LOO-PIT panels in each row share a y axis.
+
+```{r}
+#| fig-width: 11
+#| fig-height: 10
+# the two LOO-PIT panels in a row share a y scale, so the sizes of the
+# deviations can be compared directly
+shared_y <- function(plots) {
+  lim <- range(unlist(lapply(plots, function(p) {
+    lapply(ggplot_build(p)$layout$panel_params, function(pp) pp$y.range)
+  })))
+  lapply(plots, function(p) p + coord_cartesian(ylim = lim))
+}
+
+ref_plots <- lapply(names(ref_data), function(v) {
+  hist_plot <- ggplot(ref_data[[v]], aes(y)) +
+    geom_histogram(bins = 40, boundary = 0, fill = "grey55", colour = "white",
+                   linewidth = 0.2) +
+    labs(title = v, subtitle = "Simulated outcome", x = "y", y = "Count")
+  ob_plot <- ppc_ordbeta_pit_ecdf(ref_ordbeta[[v]], loo = TRUE, seed = 1) +
+    labs(title = "Ordered beta", subtitle = "LOO-PIT ECDF difference")
+  g_plot <- bayesplot::ppc_pit_ecdf(pit = gaussian_loo_pit(ref_gaussian[[v]]),
+                                    prob = 0.99, plot_diff = TRUE,
+                                    method = "correlated", test = "POT") +
+    labs(title = "Gaussian", subtitle = "LOO-PIT ECDF difference")
+  c(list(hist_plot), shared_y(list(ob_plot, g_plot)))
+})
+wrap_plots(unlist(ref_plots, recursive = FALSE), ncol = 3)
+```
+
+### Reference: ordered beta without the phi regression
+
+The Gaussian is wrong in an obvious way. A subtler error is an ordered beta
+model that leaves out the `phi` regression: `y ~ x1 + x2` fit to data from
+form 3, where $\log \phi$ rises by 0.5 per unit of $x_1$. Its predictions are
+too narrow where $x_1$ is low, since the data are more dispersed there than
+the model allows, and too wide where $x_1$ is high. Pooled over all
+observations these errors partly cancel. So the check is also run on the PIT
+values split by tercile of $x_1$, with `bayesplot::ppc_pit_ecdf_grouped()`.
+The two models are also compared with PSIS-LOO.
+
+The PIT values come from `.ordbeta_pit_values()`, the internal function behind
+`ppc_ordbeta_pit_ecdf()`, so that they can be grouped. bayesplot does not
+export its uniformity test, so the p-values are read from the plot labels.
+
+```{r fit-phi-check}
+#| cache: true
+#| cache.extra: !expr list(cache_key, knitr::knit_code$get(c("truth", "helpers")))
+set.seed(params$seed + 6)
+phi_data <- c(list(res_single_phi$data),
+              replicate(params$n_check - 1,
+                        simulate_data(scenarios$single_phi$truth, params$n_obs),
+                        simplify = FALSE))
+fit_all <- function(formula) {
+  ordbetareg(formula, data = phi_data, use_brm_multiple = TRUE, combine = FALSE,
+             chains = params$chains, iter = params$iter, cores = 1,
+             refresh = 0, silent = 2, seed = params$seed)
+}
+phi_fits <- list(correct = fit_all(scenarios$single_phi$formula),
+                 missing = fit_all(bf(y ~ x1 + x2)))
+
+x1_tercile <- function(d) {
+  cut(d$x1, quantile(d$x1, 0:3 / 3), include.lowest = TRUE,
+      labels = c("Low x1", "Middle x1", "High x1"))
+}
+pit_plot <- function(pit, group = NULL) {
+  args <- list(pit = pit, prob = 0.99, plot_diff = TRUE,
+               method = "correlated", test = "POT")
+  if (is.null(group)) {
+    do.call(bayesplot::ppc_pit_ecdf, args)
+  } else {
+    do.call(bayesplot::ppc_pit_ecdf_grouped, c(args, list(group = group)))
+  }
+}
+pit_pvalues <- function(plot) {
+  lab <- unlist(lapply(ggplot_build(plot)$data, function(d) d$label))
+  as.numeric(gsub("'", "", regmatches(lab, regexpr("'[0-9.]+'", lab))))
+}
+
+phi_pits <- list()   # PIT values for the first dataset, plotted below
+phi_stats <- do.call(rbind, lapply(seq_along(phi_data), function(i) {
+  group <- x1_tercile(phi_data[[i]])
+  pvals <- lapply(phi_fits, function(models) {
+    fit <- models[[i]]
+    set.seed(i)
+    pit <- suppressMessages(.ordbeta_pit_values(fit, .resolve_dv(fit, NULL),
+                                                loo = TRUE, psis_object = NULL,
+                                                ndraws = 1000))
+    if (i == 1) phi_pits[[length(phi_pits) + 1]] <<- pit
+    c(pooled = pit_pvalues(pit_plot(pit)),
+      grouped = min(pit_pvalues(pit_plot(pit, group))))
+  })
+  loos <- lapply(phi_fits, function(models) suppressWarnings(loo(models[[i]])))
+  comparison <- loo::loo_compare(loos)
+  data.frame(dataset = i,
+             pooled_correct = pvals$correct[["pooled"]],
+             pooled_missing = pvals$missing[["pooled"]],
+             grouped_correct = pvals$correct[["grouped"]],
+             grouped_missing = pvals$missing[["grouped"]],
+             elpd_diff = loos$correct$estimates["elpd_loo", 1] -
+               loos$missing$estimates["elpd_loo", 1],
+             se_diff = comparison[2, "se_diff"])
+}))
+names(phi_pits) <- names(phi_fits)
+phi_group <- x1_tercile(phi_data[[1]])
+rm(phi_fits)   # keep the cache small: only the summaries are needed below
+```
+
+The first dataset, fit with and without the `phi` regression:
+
+```{r}
+#| fig-width: 10
+#| fig-height: 9
+pooled <- shared_y(list(
+  pit_plot(phi_pits$correct) + labs(title = "With phi ~ x1 (correct)",
+                                    subtitle = "All observations"),
+  pit_plot(phi_pits$missing) + labs(title = "Without the phi regression",
+                                    subtitle = "All observations")))
+grouped <- shared_y(list(
+  pit_plot(phi_pits$correct, phi_group) +
+    labs(title = "With phi ~ x1 (correct)", subtitle = "By tercile of x1"),
+  pit_plot(phi_pits$missing, phi_group) +
+    labs(title = "Without the phi regression", subtitle = "By tercile of x1")))
+(pooled[[1]] | pooled[[2]]) / grouped[[1]] / grouped[[2]]
+```
+
+```{r}
+alpha <- 0.01
+flag_share <- function(p, a = alpha) mean(p < a)
+loo_ahead <- with(phi_stats, elpd_diff > 2 * se_diff)
+phi_summary <- data.frame(
+  check = c("LOO-PIT, all observations (p < 0.01)",
+            "LOO-PIT by tercile of x1 (smallest p < 0.01 / 3)",
+            "PSIS-LOO: correct model ahead by more than 2 SE"),
+  correct = c(flag_share(phi_stats$pooled_correct),
+              flag_share(phi_stats$grouped_correct, alpha / 3), NA),
+  missing = c(flag_share(phi_stats$pooled_missing),
+              flag_share(phi_stats$grouped_missing, alpha / 3), mean(loo_ahead)))
+phi_summary_shown <- phi_summary
+phi_summary_shown$correct <- ifelse(is.na(phi_summary$correct), "–",
+                                    sprintf("%.0f%%", 100 * phi_summary$correct))
+phi_summary_shown$missing <- sprintf("%.0f%%", 100 * phi_summary$missing)
+knitr::kable(phi_summary_shown, row.names = FALSE, align = "lrr",
+             col.names = c("Check", "Flags the correct model",
+                           "Flags the model without the phi regression"))
+```
+
+Over the `r params$n_check` datasets, the check on all observations flags the
+model without the `phi` regression in
+`r round(100 * phi_summary$missing[1])`% of them, against
+`r round(100 * phi_summary$correct[1])`% for the correct model. Splitting by
+tercile of $x_1$ flags it in `r round(100 * phi_summary$missing[2])`% (the
+threshold is divided by three because three groups are tested). The PSIS-LOO
+comparison puts the correct model ahead by more than two standard errors in
+`r round(100 * phi_summary$missing[3])`% of datasets, with a median elpd
+difference of `r round(median(phi_stats$elpd_diff), 1)` (median SE
+`r round(median(phi_stats$se_diff), 1)`).
+
+So for a dispersion effect of this size, the PIT checks rarely catch the
+missing regression, and LOO catches it reliably. Without the `phi` regression
+the predictions stay close to calibrated. They are too narrow for low $x_1$
+and too wide for high $x_1$, but not by enough to stand out in groups of a few
+hundred observations. What the model loses is sharpness: its predictions are
+calibrated but vaguer than they could be, and sharpness is what the elpd
+rewards. To choose between models for `phi`, compare them with
+`loo_compare()`. The PIT checks are for finding miscalibration, as with the
+Gaussian above.
+
+## Session info
+
+```{r}
+future::plan(future::sequential)
+sessioninfo::session_info(c("ordbetareg", "brms", "rstan", "bayesplot", "loo"),
+                          dependencies = FALSE)
+```

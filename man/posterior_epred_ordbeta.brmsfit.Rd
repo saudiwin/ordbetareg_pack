@@ -27,25 +27,25 @@
 of the bottom end of the scale, the top end, or the middle (i.e.)
 continuous values.}
 
-\item{newdata}{see \link[brms:posterior_epred.brmsfit]{brms::posterior_epred}}
+\item{newdata}{see \link[brms:posterior_epred]{brms::posterior_epred}}
 
-\item{re_formula}{see \link[brms:posterior_epred.brmsfit]{brms::posterior_epred}}
+\item{re_formula}{see \link[brms:posterior_epred]{brms::posterior_epred}}
 
-\item{re.form}{see \link[brms:posterior_epred.brmsfit]{brms::posterior_epred}}
+\item{re.form}{see \link[brms:posterior_epred]{brms::posterior_epred}}
 
-\item{resp}{see \link[brms:posterior_epred.brmsfit]{brms::posterior_epred}}
+\item{resp}{see \link[brms:posterior_epred]{brms::posterior_epred}}
 
-\item{dpar}{see \link[brms:posterior_epred.brmsfit]{brms::posterior_epred}}
+\item{dpar}{see \link[brms:posterior_epred]{brms::posterior_epred}}
 
-\item{nlpar}{see \link[brms:posterior_epred.brmsfit]{brms::posterior_epred}}
+\item{nlpar}{see \link[brms:posterior_epred]{brms::posterior_epred}}
 
-\item{ndraws}{see \link[brms:posterior_epred.brmsfit]{brms::posterior_epred}}
+\item{ndraws}{see \link[brms:posterior_epred]{brms::posterior_epred}}
 
-\item{draw_ids}{see \link[brms:posterior_epred.brmsfit]{brms::posterior_epred}}
+\item{draw_ids}{see \link[brms:posterior_epred]{brms::posterior_epred}}
 
-\item{sort}{see \link[brms:posterior_epred.brmsfit]{brms::posterior_epred}}
+\item{sort}{see \link[brms:posterior_epred]{brms::posterior_epred}}
 
-\item{...}{see \link[brms:posterior_epred.brmsfit]{brms::posterior_epred}}
+\item{...}{see \link[brms:posterior_epred]{brms::posterior_epred}}
 }
 \value{
 An S x N matrix where S is the number of posterior draws
@@ -67,7 +67,7 @@ default \code{posterior_epred} function.
 All other arguments besides \code{component} are the same as the
 standard generic \code{posterior_predict}.
 For more information on the relevant arguments for \code{posterior_epred},
-see \link[brms:posterior_epred.brmsfit]{brms::posterior_epred}.
+see \link[brms:posterior_epred]{brms::posterior_epred}.
 }
 \examples{
 
@@ -79,11 +79,11 @@ pr_1s <- posterior_epred_ordbeta(ord_fit_mean,component="top")
 
 # use function to calculate probability of bottom end of scale
 
-pr_0s <- posterior_epred_ordbeta(ord_fit_mean,component="top")
+pr_0s <- posterior_epred_ordbeta(ord_fit_mean,component="bottom")
 
 # use function to calculate probability of continuous /
 # beta-distributed part of scale
 
-pr_beta <- posterior_epred_ordbeta(ord_fit_mean,component="top")
+pr_beta <- posterior_epred_ordbeta(ord_fit_mean,component="continuous")
 
 }

@@ -2,55 +2,77 @@
 
 S3method(posterior_epred_ordbeta,brmsfit)
 export(dordbeta)
+export(explore_ordered_dirichlet)
 export(normalize)
 export(ordbetareg)
 export(plot_hk)
+export(pordbeta)
 export(posterior_epred_ordbeta)
 export(pp_check_ordbeta)
+export(ppc_ordbeta_calibration)
+export(ppc_ordbeta_pav_residuals)
+export(ppc_ordbeta_pit_ecdf)
+export(qordbeta)
+export(refresh_ordbeta)
 export(rordbeta)
 export(sim_ordbeta)
+export(zadr_patterns)
 import(ggplot2)
 importFrom(abind,abind)
-importFrom(brms,bf)
-importFrom(brms,brm)
-importFrom(brms,brm_multiple)
-importFrom(brms,custom_family)
-importFrom(brms,make_stancode)
-importFrom(brms,posterior_epred)
-importFrom(brms,posterior_predict)
-importFrom(brms,set_prior)
-importFrom(brms,stanvar)
-importFrom(dplyr,"%>%")
-importFrom(dplyr,arrange)
-importFrom(dplyr,as_tibble)
-importFrom(dplyr,bind_cols)
-importFrom(dplyr,bind_rows)
-importFrom(dplyr,group_by)
-importFrom(dplyr,lag)
-importFrom(dplyr,left_join)
-importFrom(dplyr,mutate)
-importFrom(dplyr,n)
-importFrom(dplyr,pull)
-importFrom(dplyr,select)
-importFrom(dplyr,slice)
-importFrom(dplyr,summarize)
-importFrom(dplyr,tibble)
-importFrom(scales,label_number)
-importFrom(scales,label_percent)
-importFrom(stats,as.formula)
-importFrom(stats,dbeta)
-importFrom(stats,median)
-importFrom(stats,plogis)
-importFrom(stats,qlogis)
-importFrom(stats,quantile)
-importFrom(stats,rbeta)
-importFrom(stats,rnorm)
-importFrom(stats,runif)
-importFrom(stats,update)
-importFrom(stats,var)
-importFrom(stringr,str_extract)
-importFrom(stringr,str_wrap)
-importFrom(tidyr,gather)
-importFrom(tidyr,unchop)
-importFrom(tidyr,unnest)
+importFrom(brms,
+  bf,
+  brm,
+  brm_multiple,
+  custom_family,
+  make_stancode,
+  posterior_epred,
+  posterior_predict,
+  set_prior,
+  stanvar
+)
+importFrom(dplyr,
+  "%>%",
+  arrange,
+  as_tibble,
+  bind_cols,
+  bind_rows,
+  group_by,
+  lag,
+  left_join,
+  mutate,
+  n,
+  pull,
+  select,
+  slice,
+  summarize,
+  tibble
+)
+importFrom(scales,
+  label_number,
+  label_percent
+)
+importFrom(stats,
+  as.formula,
+  dbeta,
+  median,
+  pbeta,
+  plogis,
+  qbeta,
+  qlogis,
+  quantile,
+  rbeta,
+  rnorm,
+  runif,
+  update,
+  var
+)
+importFrom(stringr,
+  str_extract,
+  str_wrap
+)
+importFrom(tidyr,
+  gather,
+  unchop,
+  unnest
+)
 importFrom(utils,packageVersion)
