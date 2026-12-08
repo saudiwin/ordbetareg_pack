@@ -69,11 +69,13 @@
   that sets a category's mean share also sets its chance of being zero, and
   a category is zero when its utility trails the best of the others by more
   than its threshold (`cutA`, `cutB`, ...; with two categories it is the
-  ordered beta; up to 10 categories); and `family = "zadr"`, a Bayesian
+  ordered beta); and `family = "zadr"`, a Bayesian
   zero-adjusted Dirichlet
   (Tsagris and Stewart 2018), in which the pattern of zeros has fixed
   probabilities. `zadr_patterns()` returns those probabilities. In both, the
-  first column is the reference category for the means. Both support
+  first column is the reference category for the means, and there can be at
+  most 26 categories (with a warning above 10 for the ordered Dirichlet and
+  above 8 for the ZADR). Both support
   modeling `phi`, varying effects, `posterior_predict()`, `posterior_epred()`
   and `loo()`. The ZADR's prior on the pattern probabilities, set by
   `dirichlet_prior`, adds that many imaginary observations to each of the

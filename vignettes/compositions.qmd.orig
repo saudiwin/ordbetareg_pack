@@ -61,7 +61,7 @@ $$
 $$ -->
 ```
 
-There are some complexities that must be noted in this table. Because $k$ could be 3 or more categories, the model must take into account the possibility that for a given observation, some or all of the $k$ categories could be zero. In order for *any* category to be non-zero but less than 1, there *must* be at least 1 other category that is non-zero as well. This dependence of categories on each other makes the computation more expensive due to having to marginalize (average over) these difference possibilities, though the model itself is straightforward to fit with Stan, as will be shown below. That is, the model will take longer to fit than an ordered beta regression, but the main difference is length of computation time, not the chance of convergence.
+There are some complexities that must be noted in this table. Because $k$ could be 3 or more categories, the model must take into account the possibility that for a given observation, some or almost all of the $k$ categories could be zero. In order for *any* category to be non-zero but less than 1, there *must* be at least 1 other category that is non-zero as well. This dependence of categories on each other makes the computation more expensive due to having to marginalize (average over) these difference possibilities, though the model itself is straightforward to fit with Stan, as will be shown below. That is, the model will take longer to fit than an ordered beta regression, but the main difference is length of computation time, not the chance of convergence.
 
 `ordbetareg()` can fit both of ordered Dirichlet and the ZADR. For the ordered Dirichlet, simply pass `family = "ordered_dirichlet"` and a formula that specifies each proportion as a separate column in the data, such as the following:
 
@@ -89,7 +89,7 @@ As such, the main difference between these two models comes from how they treat 
 
 In this section, I provide a mathematical overview of both models. The ordered Dirichlet model is unique to this package and is not defined elsewhere. The ZADR model comes from Tsagris and Stewart (2018) and is re-parameterized in this package to a fully Bayesian method, as described below. The main difference between this package's parameterization and the original from Tsagris and Stewart is that the probability of 0s and 1s for proportions are estimated by the model rather than fixed before estimation as is done in the R package `Compositional` that implements the method (see <https://doi.org/10.32614/CRAN.package.Compositional>). This re-implementation of the ZADR allows it to be directly compared to the ordered Dirichlet model and also to match the ZOIB as a special case of two categories ($k=2$).
 
-This vignette fits both models to two datasets in the package: survey data on the organisms covering kelp forest reefs in California, and a simulated dataset in which the pattern of zeros changes with a covariate.
+This vignette fits both models to two datasets in the package: survey data on the organisms covering kelp forest reefs in California.
 
 ### Mathematical Definition
 
@@ -174,7 +174,7 @@ H_{m,A}(t, \ell) =
 \prod_{k \notin A \cup \{m\}} G_k\bigl(t - \max(c_k, \ell)\bigr) .
 $$
 
-Averaging over the each possible most likely category $k$ and it's latent score/utlity $t$ gives a probability estimate $P^\ast(A)$, the probability that each category $A_i$ are non-zero:
+Averaging over the each possible most likely category $m$ and it's latent score/utlity $t$ gives a probability estimate for all non-zero categories as $P^\ast(A)$, which is the probability that each category $A_i$ are non-zero, as well as the threshold $d_m$, the latent distance between the top category and the rest:
 
 $$
 P^\ast(A) =
@@ -271,7 +271,7 @@ $$
 \qquad b = 1, \ldots, B = 2^K - 1 .
 $$
 
-Unlike the ordered Dirichlet distribution, the category weights are not influenced by covariates (this would require a separate set of covariate coefficients for each pattern to preserve independence). The model averages over all the possible patterns stored in the matrices $A_i$, and then deflates the non-zero Dirichlet component:
+Unlike the ordered Dirichlet distribution, the category weights are not influenced by covariates (this would require a separate set of covariate coefficients for each pattern to preserve independence). The model averages over all the observed patterns stored in the matrices $A_i$, and then deflates the non-zero Dirichlet component:
 
 $$
 \begin{aligned}
@@ -311,7 +311,7 @@ $$
 \end{aligned}
 $$
 
-The priors are broadly similar to ordered Dirichlet with teh important exception of the weights on the probabilities of each pattern, $\psi_b$. These are defined as 1 by default, but it's important to note that this can be an informative prior because it assigns equal probability to each possible pattern of non-zero categories in the data. Given that this number increases exponentially in $k$, it is entirely possible that only a much smaller subset of patterns are actually observed, which puts a lot of prior weight on patterns that are never observed (i.e., $A_i$ is sparse). As a consequence, and as we show later in the empirical section, setting the pattern probability $\psi_b$ to a lower value like 0.1 can result in a better fit (though perhaps less generalizability to patterns not in the data):
+The priors are broadly similar to ordered Dirichlet with teh important exception of the prior weights on the probabilities of each pattern, argument `dirichlet_prior`. These are defined as 1 by default, but it's important to note that this can be an informative prior because it assigns equal probability to each possible pattern of non-zero categories in the data. Given that this number increases exponentially in $k$, it is entirely possible that only a much smaller subset of patterns are actually observed, which puts a lot of prior weight on patterns that are never observed (i.e., $A_i$ is sparse). As a consequence, and as we show later in the empirical section, setting the pattern probability $\psi_b$ to a lower value like 0.1 can result in a better fit (though perhaps less generalizability to patterns not in the data):
 
 $$
 \begin{aligned}
@@ -351,11 +351,11 @@ As defined above, the ZADR estimates the pattern probabilities as positive weigh
 
 ## Example 1: life on kelp forest reefs
 
-In this section, we explore the differences between the models using a dataset that is included in the package: `kelp_forest_cover`, which comes from the Santa Barbara Coastal Long Term Ecological Research program (Reed and Miller 2025). The dataset records the presence of several species of kelp from the observations of divers for different sections (transects) of the ocean floor off the coast of southern California.
+In this section, we explore the differences between the models using a dataset that is included in the package: `kelp_forest_cover`, which comes from the Santa Barbara Coastal Long Term Ecological Research program (Reed and Miller 2025). The dataset records the presence of several species of ocean plants from the observations of divers for different sections (transects) of the ocean floor off the coast of southern California.
 
-From 2014 to 2016 an El Niño created unusually warm water, and the data show the effect of the heatwave on the presence of these species (Reed et al. 2016). We can use the pre and post-El Niño periods to see how the species differentialy fared as water warmed. These changes over time are also helpful for diagnosing differences between the ordered Dirichlet and ZADR models.
+From 2014 to 2016 an El Niño followed a period of unusually warm water, and the data show the effect of the heatwave on the presence of these species (Reed et al. 2016). We can use the pre and post-El Niño periods to see how the species differentialy fared as water warmed. These changes over time are also helpful for diagnosing differences between the ordered Dirichlet and ZADR models.
 
-In the following code I load the data, and then define the outcome as a proportion by dividing by the total count of a given species in a given area at a given year:
+In the following code I load the data, and then define the outcome as a proportion by dividing the area of a species by the total area for a given location at a given year:
 
 ```{r kelp-data}
 data("kelp_forest_cover")
@@ -390,7 +390,7 @@ kelp_long |>
                caption = "Mean share and, in parentheses, the percent of transects where the group is absent")
 ```
 
-We fit the ordered Dirichlet model using the code below. We allow red algae to be the reference category by including them as the first category in the `cbind()` function in the formula. This means that all of our covariates are defined *relative* to the count of species for red algae. Our linear model includes a `period` covariate for the pre/post El Nino period and a random intercept for each site.
+We fit the ordered Dirichlet model using the code below. We allow red algae to be the reference category by including them as the first category in the `cbind()` function in the formula. This means that all of our covariates are defined *relative* to the area observed for red algae. Our linear model includes a `period` covariate for the pre/post El Nino period and a random intercept for each site.
 
 ```{r kelp-fit-od, cache = TRUE, results = "hide", message = FALSE}
 kelp_formula <- cbind(red_algae, brown_algae, green_algae, sponges,
@@ -486,11 +486,11 @@ stopifnot(which.max(kelp_cuts[-1, "Estimate"]) == 1,
           all(kelp_cuts[-1, "Q5"] > 0))
 ```
 
-Red algae have the largest threshold/cutpoint because they are usually present in a given ocean location ()`r cut_value("A")`), while green algae, which were only rarely found to be present in a given area, have the smallest threshold/cutpoint at `r cut_value("C")`.
+Red algae have the largest threshold/cutpoint because they are usually present in a given ocean location (`r cut_value("A")`), while green algae, which were only rarely found to be present in a given area, have the smallest threshold/cutpoint at `r cut_value("C")`.
 
 ### Calculating expected/average proportions
 
-We can use the`posterior_epred()` function to determine the average/expected share/proportion of each species for our current data or new data, which involves averaging over the patterns of observed (non-zero) species in the data. The result is an array of draws × rows × categories. With `re_formula = NA` it leaves out the reef effects so that the result is for the "average" reef. A small helper summarises such arrays:
+We can use the`posterior_epred()` function to determine the average/expected share/proportion of each species for our current data or new data, which involves averaging over the *all possible patterns* of observed (non-zero) species in the data. The result is an array of draws × rows × categories. With `re_formula = NA` it leaves out the reef effects so that the result is for the "average" reef. A small helper summarises such arrays:
 
 ```{r kelp-epred}
 summarise_draws_by <- function(draws, newdata, model) {
@@ -526,13 +526,13 @@ ggplot(kelp_shares, aes(x = period, y = estimate, colour = model)) +
   labs(x = NULL, y = "Expected share", colour = NULL)
 ```
 
-The models have similar predicted proportions, except for those species like red or green algae that are either mostly present or mostly absent at a given time, and thus affect the probability of non-zero proportions, which is the primary difference between the two models.
+The models have similar predicted proportions, except for some species like sponges. This difference between the models appears to be due to the fact that the zero values for sponges in different areas increased over time, and only the ordered Dirichlet can capture this change in the probability of zero cover.
 
 ### Marginal effects of the heatwave with `marginaleffects`
 
-The coefficients are on the scale of the latent utilities, so they do not say how much a group's share of the cover changed. The `marginaleffects` package turns them into changes in the expected shares. Its `comparisons()` function computes each group's expected share with `period` set to each of its values, using `posterior_epred()`, and subtracts the expected share before the heatwave in every posterior draw. The result is a posterior distribution for each change, which `marginaleffects` summarises by its median and an interval. Because the outcome has eight categories, there is one row for each group, named in the `group` column.
+We can get more meaningful values for the coefficients--percent changes in the species proportions--by using the `marginaleffects` package with a fitted model object. In particular, the `comparisons()` function can determine the expected value of species for each `period` (using `posterior_epred()`) and then subtracting the post-heat wave species level. We can interpret this quantity as the pre/post *marginal effect* of the heatwave in percents.
 
-As in the previous section, `re_formula = NA` leaves out the reef effects. `period` is then the only thing that differs between transects, so all the transects in a period have the same expected shares, and a grid with a single row gives the same answer as averaging over all `r nrow(kelp)` transects with `avg_comparisons()`. It is also much faster: in the ordered Dirichlet, each expected share adds up over all 255 patterns of zeros, for every transect and every draw. `datagrid()` fills in the grid's other columns, such as `site`, but with `re_formula = NA` they are not used.
+We will use `re_formula = NA` to avoid modeling the reef effects (we will average across the different `site` / reeefs). The `datagrid()` function, which is used to prepare the data for the comparisons/model predictions, will add values for `site`, but because we have set `re_formula = NA`, `comparisons` will not create one estimate per reef but rather one average for all reefs.
 
 ```{r kelp-marginal-effects}
 library(marginaleffects)
@@ -604,9 +604,9 @@ stopifnot(identical(as.character(heat_od$category[order(-heat_od$estimate)][1:2]
           abs(cnid[["ZADR"]]) < abs(cnid[["Ordered Dirichlet"]]) / 2)
 ```
 
-During the heatwave, brown algae made up `r eff("brown_algae")` percentage points more of the cover than before, and red algae `r eff("red_algae")` points more, while other invertebrates made up `r eff("other_inverts")` points less, cnidarians `r eff("cnidarians")` and sponges `r eff("sponges")`. After the heatwave, bryozoans made up `r eff("bryozoans", contrast = "After the heatwave")` points more than before. In every draw, the changes add up to zero across the groups, because the shares always add up to 1: a gain for one group is a loss for the others.
+We can see from these effects that two species of algae--brown and red--increased in their percent cover, while other species had less cover due to the heatwave. In particular, the brown algae gained `r eff("brown_algae")` percentage points of cover, and the red algae increased by `r eff("red_algae")` points. On the other hand, the cnidarians lost `r eff("cnidarians")` points of cover and the sponges lost `r eff("sponges")` percentage points. It is important to note that these are *relative* decreases or increases compared to the first category (and thus to all other categories). Suppose the total number of sponges in a given area stayed constant but brown algae increased; the *proportion* of sponges would still fall. This is the underlying logic of the Dirichlet distribution, which is best used when there are strict limits in which the objects of study must fit.
 
-The models agree on the direction of most changes, but the ordered Dirichlet's change is the larger one in `r n_larger` of the 16 comparisons. In the ordered Dirichlet, the same coefficients move both how often a group is present and its share when present, and the expected share combines the two. In the ZADR, the probabilities of the patterns of zeros are the same in every period, so its changes come only from the shares of the groups that are present. For cnidarians during the heatwave, for example, the ordered Dirichlet's change is `r eff("cnidarians")` points and the ZADR's `r eff("cnidarians", model = "ZADR")`, less than half as large.
+While the two models aren't too different for the marginal effects, it is important to note that the ordered Dirichlet's produces generally larger marginal effects: exactly `r n_larger` of the 16 comparisons are larger than the ZADR's. The reason for this larger effect magnitude is that in the ordered Dirichlet, the covariate is predicting both whether a category is non-zero *and* the actual value of the proportion, and both happen to be changing during the heat wave.
 
 ### Comparing the models on predictive performance
 
