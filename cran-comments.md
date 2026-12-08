@@ -30,17 +30,7 @@ so building the vignettes runs no models and takes a few seconds.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note
-
-```
-Possibly misspelled words in DESCRIPTION:
-  Tsagris (13:69)
-  ZADR (11:130, 13:59, 14:63)
-```
-
-Both are spelled correctly: Tsagris is the surname of the first author of a cited
-paper, and ZADR is the abbreviation of zero-adjusted Dirichlet regression,
-which the Description defines.
+0 errors | 0 warnings | 0 notes
 
 ## Reverse dependencies
 
