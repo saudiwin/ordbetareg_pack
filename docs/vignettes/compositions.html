@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Robert Kubinec">
+<meta name="dcterms.date" content="2026-12-08">
+
+<title>Compositions Inflated with Zeros and Ones: Ordered Dirichlet and the ZADR – ordbetareg</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-8a6c6d3613ab290d596ef53e5f3d5925.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../index.html">
+    <span class="navbar-title">ordbetareg</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/saudiwin/ordbetareg_pack"> <i class="bi bi-github" role="img" aria-label="ordbetareg GitHub">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../vignettes/compositions.html">Articles</a></li><li class="breadcrumb-item"><a href="../vignettes/compositions.html">Compositions Inflated with Zeros and Ones: Ordered Dirichlet and the ZADR</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Section">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.qmd" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Home</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Articles</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../vignettes/compositions.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Compositions Inflated with Zeros and Ones: Ordered Dirichlet and the ZADR</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../vignettes/package_introduction.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Introduction to <code>ordbetareg</code></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Reference</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/dordbeta.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">dordbeta</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/dorderedDir.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">dorderedDir</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/explore_ordered_dirichlet.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">explore_ordered_dirichlet</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/fit_multivariate.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">fit_multivariate</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/kelp_forest_cover.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">kelp_forest_cover</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/normalize.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">normalize</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/ord_fit_mean.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ord_fit_mean</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/ord_fit_phi.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ord_fit_phi</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/ordbetareg.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ordbetareg</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/pew.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">pew</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/plot_hk.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">plot_hk</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/pordbeta.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">pordbeta</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/posterior_epred_ordbeta.brmsfit.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">posterior_epred_ordbeta.brmsfit</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/pp_check_ordbeta.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">pp_check_ordbeta</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/ppc_ordbeta_calibration.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ppc_ordbeta_calibration</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/ppc_ordbeta_pav_residuals.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ppc_ordbeta_pav_residuals</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/ppc_ordbeta_pit_ecdf.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ppc_ordbeta_pit_ecdf</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/refresh_ordbeta.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">refresh_ordbeta</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/rordbeta.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">rordbeta</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/sim_data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">sim_data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/sim_ordbeta.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">sim_ordbeta</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/sim_zero_shift.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">sim_zero_shift</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/zadr_patterns.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">zadr_patterns</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../NEWS.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">News</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../LICENSE.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">License</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../CITATION.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Citation</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#intuition-behind-the-models" id="toc-intuition-behind-the-models" class="nav-link active" data-scroll-target="#intuition-behind-the-models">Intuition Behind the Models</a></li>
+  <li><a href="#defining-the-models" id="toc-defining-the-models" class="nav-link" data-scroll-target="#defining-the-models">Defining the Models</a>
+  <ul class="collapse">
+  <li><a href="#mathematical-definition" id="toc-mathematical-definition" class="nav-link" data-scroll-target="#mathematical-definition">Mathematical Definition</a></li>
+  </ul></li>
+  <li><a href="#code-and-examples" id="toc-code-and-examples" class="nav-link" data-scroll-target="#code-and-examples">Code and Examples</a></li>
+  <li><a href="#example-1-life-on-kelp-forest-reefs" id="toc-example-1-life-on-kelp-forest-reefs" class="nav-link" data-scroll-target="#example-1-life-on-kelp-forest-reefs">Example 1: life on kelp forest reefs</a>
+  <ul class="collapse">
+  <li><a href="#coefficients" id="toc-coefficients" class="nav-link" data-scroll-target="#coefficients">Coefficients</a></li>
+  <li><a href="#calculating-expectedaverage-proportions" id="toc-calculating-expectedaverage-proportions" class="nav-link" data-scroll-target="#calculating-expectedaverage-proportions">Calculating expected/average proportions</a></li>
+  <li><a href="#marginal-effects-of-the-heatwave-with-marginaleffects" id="toc-marginal-effects-of-the-heatwave-with-marginaleffects" class="nav-link" data-scroll-target="#marginal-effects-of-the-heatwave-with-marginaleffects">Marginal effects of the heatwave with <code>marginaleffects</code></a></li>
+  <li><a href="#comparing-the-models-on-predictive-performance" id="toc-comparing-the-models-on-predictive-performance" class="nav-link" data-scroll-target="#comparing-the-models-on-predictive-performance">Comparing the models on predictive performance</a></li>
+  </ul></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../vignettes/compositions.html">Articles</a></li><li class="breadcrumb-item"><a href="../vignettes/compositions.html">Compositions Inflated with Zeros and Ones: Ordered Dirichlet and the ZADR</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title">Compositions Inflated with Zeros and Ones: Ordered Dirichlet and the ZADR</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Robert Kubinec </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 8, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ordbetareg)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyr)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>model_colours <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"Ordered Dirichlet"</span> <span class="ot">=</span> <span class="st">"#257de0"</span>, <span class="st">"ZADR"</span> <span class="ot">=</span> <span class="st">"#f47230"</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="fu">theme_set</span>(</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">11</span>) <span class="sc">+</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme</span>(<span class="at">panel.grid.minor =</span> <span class="fu">element_blank</span>(),</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>          <span class="at">legend.position =</span> <span class="st">"bottom"</span>,</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>          <span class="at">strip.text =</span> <span class="fu">element_text</span>(<span class="at">hjust =</span> <span class="dv">0</span>, <span class="at">face =</span> <span class="st">"bold"</span>))</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <code>ordbetareg</code> was originally designed for ordered beta regression, though as noted in the package documentation, this model is now directly available in <code>brms</code> as <code>family="ordbeta"</code>. As such, the primary purpose of the <code>ordbetareg</code> function is for backward compatibility with old code <em>and</em> for two new models that are now incorporated in the package: <em>ordered Dirichlet</em> regression, which is the zero-and-one inflated Dirichlet analogue to ordered beta for proportions with multiple categories, and <em>zero-augmented Dirichlet regression</em> (ZADR), which is the zero-and-one inflated Dirichlet analogue to the zero-and-one beta regression model (commonly known as ZOIB). As such, these two models extend the inflation framework from Beta regression for single-valued proportions (i.e.&nbsp;just two categories) for outcomes with up to <span class="math inline">\(k\)</span> categories.</p>
+<section id="intuition-behind-the-models" class="level2">
+<h2 class="anchored" data-anchor-id="intuition-behind-the-models">Intuition Behind the Models</h2>
+<p>The ordered Dirichlet model is a new parameterization that is only available in this package at present. It is a direct analogue to ordered beta regression because with only two categories (<span class="math inline">\(k=2\)</span>), the model in fact collapses to ordered beta. With more than 2 categories, the ordered Dirichlet model calculates similar probabilities as the ordered beta model (i.e., the probability of an exact 0, an exact 1, and a proportion between 0 and 1) for all <span class="math inline">\(k\)</span> categories.</p>
+<p>The table below defines the relevant probabilities for a multi-category proportion <span class="math inline">\(y\)</span> spread over <span class="math inline">\(k\)</span> categories where <span class="math inline">\(A\)</span> indexes all non-zero possibilities <span class="math inline">\(k\)</span> for a given observation of <span class="math inline">\(Y\)</span>:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Share of category <span class="math inline">\(k\)</span></th>
+<th>When</th>
+<th>Probability</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(y_k = 0\)</span></td>
+<td><span class="math inline">\(y_k\)</span> is zero for <span class="math inline">\(k\)</span></td>
+<td><span class="math inline">\(1 - \Pr(k \in A)\)</span>, the patterns without <span class="math inline">\(k\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(0 &lt; y_k &lt; 1\)</span></td>
+<td><span class="math inline">\(k\)</span> is non-zero with at least one other non-zero category to define a proportion</td>
+<td><span class="math inline">\(\Pr(k \in A) - \Pr(\{k\})\)</span></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(y_k = 1\)</span></td>
+<td><span class="math inline">\(k\)</span> is the only category with non-zero shares and thus must take up all of the proportion (100%)</td>
+<td><span class="math inline">\(\Pr(\{k\})\)</span></td>
+</tr>
+</tbody>
+</table>
+<!-- A share of 1 needs every other share to be 0, because the shares sum to 1. With positive thresholds, both ends are logits of latent logistic variables. $y_k = 0$ when the latent variable from [the previous section](#gumbel-errors), $z_k - \max_{j \ne k} z_j$, falls below $-c_k$, so $\Pr(y_k = 0) = 1 - \operatorname{logit}^{-1}(\operatorname{logit}(\pi_k) + c_k)$. $y_k = 1$ when $k$'s utility leads every other category's by more than that category's threshold, $z_k > \max_{j \ne k} (z_j + c_j)$. Each $z_j + c_j$ is a Gumbel utility with linear predictor $\theta_j + c_j$. By property 2, the largest of them is a Gumbel utility with linear predictor $\log \sum_{j \ne k} e^{\theta_j + c_j}$, and by property 1 its difference from $z_k$ is logistic:
+
+$$
+\Pr(y_k = 1) = \operatorname{logit}^{-1}\Bigl(\theta_k - \log \sum_{j \ne k} e^{\theta_j + c_j}\Bigr).
+$$ -->
+<p>There are some complexities that must be noted in this table. Because <span class="math inline">\(k\)</span> could be 3 or more categories, the model must take into account the possibility that for a given observation, some or almost all of the <span class="math inline">\(k\)</span> categories could be zero. In order for <em>any</em> category to be non-zero but less than 1, there <em>must</em> be at least 1 other category that is non-zero as well. This dependence of categories on each other makes the computation more expensive due to having to marginalize (average over) these difference possibilities, though the model itself is straightforward to fit with Stan, as will be shown below. That is, the model will take longer to fit than an ordered beta regression, but the main difference is length of computation time, not the chance of convergence.</p>
+<p><code>ordbetareg()</code> can fit both of ordered Dirichlet and the ZADR. For the ordered Dirichlet, simply pass <code>family = "ordered_dirichlet"</code> and a formula that specifies each proportion as a separate column in the data, such as the following:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ordbetareg</span>(<span class="fu">cbind</span>(red_algae, brown_algae, green_algae, sponges,</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>                 cnidarians, bryozoans, tunicates, other_inverts) <span class="sc">~</span> period <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> site),</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>           <span class="at">data =</span> kelp, <span class="at">family =</span> <span class="st">"ordered_dirichlet"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <code>cbind</code> function binds together each separate category of the proportion. Collectively, these proportions should sum to 1, and if they do not, the <code>ordbetareg</code> function will throw an error. You can specify a ZADR model with similar syntax:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ordbetareg</span>(<span class="fu">cbind</span>(red_algae, brown_algae, green_algae, sponges,</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>                 cnidarians, bryozoans, tunicates, other_inverts) <span class="sc">~</span> period <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> site),</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>           <span class="at">data =</span> kelp, <span class="at">family =</span> <span class="st">"zadr"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>In terms of data, these models take exactly the same arguments. However, just as ordered beta regression differs from the ZOIB (as covered in the paper on ordered beta regression, see Kubinec (2023)), so the ordered Dirichlet model differs in how it treats proportions that are equal to exactly 0 or 1 for a given category. For non-zero proportions, both models make use of the Dirichlet distribution, which is the multi-category generalization of the beta distribution for proportions with multiple categories.</p>
+<p>As such, the main difference between these two models comes from how they treat 0s and 1s. Interestingly, as shown below, the differences are magnified by the use of multiple categories. That is, as the number of categories <span class="math inline">\(k\)</span> increases, the models tend to diverge much more than the ZOIB and ordered beta regression do over a single-valued proportion. This use of multiple categories also leads to considerable computational complexity for both methods, and for the ZADR model, limits the use of covariates to the Dirichlet component (i.e., values <span class="math inline">\(y_k\)</span> that are between 0 and 1).</p>
+</section>
+<section id="defining-the-models" class="level2">
+<h2 class="anchored" data-anchor-id="defining-the-models">Defining the Models</h2>
+<p>In this section, I provide a mathematical overview of both models. The ordered Dirichlet model is unique to this package and is not defined elsewhere. The ZADR model comes from Tsagris and Stewart (2018) and is re-parameterized in this package to a fully Bayesian method, as described below. The main difference between this package’s parameterization and the original from Tsagris and Stewart is that the probability of 0s and 1s for proportions are estimated by the model rather than fixed before estimation as is done in the R package <code>Compositional</code> that implements the method (see <a href="https://doi.org/10.32614/CRAN.package.Compositional" class="uri">https://doi.org/10.32614/CRAN.package.Compositional</a>). This re-implementation of the ZADR allows it to be directly compared to the ordered Dirichlet model and also to match the ZOIB as a special case of two categories (<span class="math inline">\(k=2\)</span>).</p>
+<p>This vignette fits both models to two datasets in the package: survey data on the organisms covering kelp forest reefs in California.</p>
+<section id="mathematical-definition" class="level3">
+<h3 class="anchored" data-anchor-id="mathematical-definition">Mathematical Definition</h3>
+<p>We begin with our data, <span class="math inline">\(y_{ik}\)</span>, which are a proportion/composition <span class="math inline">\(\mathbf{y}_i = (y_{i1}, \ldots, y_{iK})\)</span> divided among <span class="math inline">\(K\)</span> categories. The proportions must some to 1 for each observation <span class="math inline">\(i\)</span> over all categories <span class="math inline">\(K\)</span>. Each category <span class="math inline">\(k\)</span> can also be predicted by a linear equation with covariates: <span class="math inline">\(\theta_{ik} = \mathbf{x}_i^\top \boldsymbol{\beta}_k\)</span>. As is standard in compositional modeling, we set the first category <span class="math inline">\(k=1\)</span> equal to zero, <span class="math inline">\(\theta_{i1} = 0\)</span>, so that the other categories’ coefficients are relative to it.</p>
+<p>Compared to ordered beta regression where <span class="math inline">\(k=2\)</span> (a single proportion), we have to take into account more possibilities for when a given category may be equal to 0 or 1 <em>relative to what is happening with the other catregories</em>. We can define <span class="math inline">\(A_i\)</span> as the set of categories <span class="math inline">\(k\)</span> which happen to <em>non-zero</em> proportional values for observation/row <span class="math inline">\(i\)</span>. Given <span class="math inline">\(A_i\)</span> (that is, assuming <span class="math inline">\(y_{ik}\)</span> has a non-zero value), the proportions of those categories follow a Dirichlet distribution with means</p>
+<p><span class="math display">\[
+\mu_{ik} = \frac{\exp(\theta_{ik})}{\sum_{j \in A_i} \exp(\theta_{ij})},
+\qquad k \in A_i,
+\]</span></p>
+<p>and precision <span class="math inline">\(\phi_i\)</span>: the larger <span class="math inline">\(\phi_i\)</span>, the less variability there is around the average proportional value for that category.</p>
+<p>We have to consider <span class="math inline">\(A_i\)</span> because the number of categories necessarily changes the proportion type. For example, suppose we have 3 categories: apple, banana, and orange for a given basket of fruit (<span class="math inline">\(k=3\)</span>). If we have a basket with no oranges, the proportion for oranges is 0, and the proportion for apples and bananas is significantly larger. We can <em>only</em> model non-zero proportions with Dirichlet regression, so we have to take into account that for a given basket, we could have all apples, all oranges, all bananas, all three together, or some two-fruit mixture (apples-bananas, etc). Each type of fruit mixture defines the pattern matrix <span class="math inline">\(A_i\)</span>, and we have to explicitly condition on that pattern in the data.</p>
+<p>The case when a category is equal to 1 is much simpler: by definition, the other categories <em>must</em> be equal to 0 (100% vs 0%). As a consequence, most of the complication in the models comes from determining which categories are equal to 0 vs.&nbsp;greater than 0 for a given observation <span class="math inline">\(i\)</span>.</p>
+<section id="ordered-dirichlet" class="level4">
+<h4 class="anchored" data-anchor-id="ordered-dirichlet">Ordered Dirichlet</h4>
+<p>Analogously to ordered beta regression, in the ordered Dirichlet model, each category has a latent utility <span class="math inline">\(z_{ik} = \theta_{ik} + \epsilon_{ik}\)</span>. Unlike ordered beta regression, the “errors” are not logistic but rather independent standard Gumbel errors because we a have a multi-category outcome. Given this equation for the “utility” (latent score) of category <span class="math inline">\(k\)</span>, we can calculate the relative size of the utility of <span class="math inline">\(k\)</span> relative to the utility of all other categories: <span class="math inline">\(\exp(\theta_{ik}) / \sum_j \exp(\theta_{ij})\)</span>. Importantly, calculating this probability necessarily takes into account the latent scores/utilities of all other categories. We can then define that a given category <span class="math inline">\(k\)</span> will have a non-zero value only when its utility greater than <span class="math inline">\(c_k\)</span> minus the value of the category with the largest utility/latent score:</p>
+<p><span class="math display">\[
+k \in A_i \iff z_{ik} - \max_{j \ne k} z_{ij} \ge -c_k,
+\]</span></p>
+<p>For these reasons, each category has to have its own threshold/cutpoint <span class="math inline">\(c_k\)</span> with a similar interpretation to the cutpoints in the ordered beta regression model: larger cutpoints imply a greater chance of a non-zero value (i.e., <span class="math inline">\(Pr(y_k=0)\)</span> goes down).</p>
+<p>One complication is that to determine the probability of all the categories together means that we must determine the relative likelihood of each category when taking each other category as the maximum value/reference. This increases the calculations considerably.</p>
+<p>It is important to note that with two categories, <span class="math inline">\(1 - y\)</span> and <span class="math inline">\(y\)</span>, the ordered Dirichlet reduces to ordered beta regression. The ordered beta’s latent score is <span class="math inline">\(y^* = \theta + u\)</span> where <span class="math inline">\(u\)</span> is standard logistic (i.e., the logit function). Then <span class="math inline">\(Pr(y = 0)\)</span> rises when <span class="math inline">\(y^* &lt; k_1\)</span>, <span class="math inline">\(Pr(y = 1)\)</span> rises when <span class="math inline">\(y^* &gt; k_2\)</span>, and any intermediate value of <span class="math inline">\(y^*\)</span> is represented by the a beta distribution. By comparison to the ordered Dirichlet with two categories, the latent variable can also be defined as the difference of two utilities, <span class="math inline">\(z_2 - z_1 = \theta + (\epsilon_2 - \epsilon_1)\)</span>, and the difference of the two standard Gumbel errors becomes standard logistic. <span class="math inline">\(y = 0\)</span> when <span class="math inline">\(y\)</span> is below the lower cutpoint, <span class="math inline">\(z_2 - z_1 &lt; -c_2\)</span>, and <span class="math inline">\(y = 1\)</span> when <span class="math inline">\(1 - y\)</span> becomes less likely, <span class="math inline">\(z_2 - z_1 &gt; c_1\)</span>. So the ordered beta’s cutpoints could be redefined in the ordered Dirichlet as <span class="math inline">\(k_1 = -c_2\)</span> and <span class="math inline">\(k_2 = c_1\)</span>, and the requirement that <span class="math inline">\(k_1 &lt; k_2\)</span> can be translated as <span class="math inline">\(c_1 + c_2 &gt; 0\)</span>. Thus formally and mathematically, the ordered Dirichlet is the direct analogue to the ordered beta.</p>
+<!-- **The full model.** The rest of this section defines the ordered Dirichlet completely: its linear predictors, how it generates a composition, its likelihood and its priors. The package does all of these calculations; they are written out here so that it is clear exactly what is estimated. -->
+<p>To complete teh model definition, we allow for covariate effects <span class="math inline">\(\beta_{0k}\)</span> that are specific to each category <span class="math inline">\(k\)</span> (and relative to the baseline category). We can also model the Dirichlet’s precision <code>phi</code> (<span class="math inline">\(\phi\)</span>) using an additional <code>brms</code> formula function <code>bf()</code>, though we won’t further discuss that in this model. We can define <span class="math inline">\(\theta_{ik}\)</span> as the sum of covariate effects + intercepts for each category <span class="math inline">\(k\)</span> so that it represents the expected value of category <span class="math inline">\(k\)</span> in the model:</p>
+<!-- Each category except the first has its own linear predictor, with its own intercept and coefficients. `brms` subtracts the means of the predictors before fitting, so $\beta_{0k}$ is category $k$'s linear predictor for an observation at the means of the predictors, and the prior on the intercept applies to that value. The summary still reports the usual intercept, for $\mathbf{x}_i = 0$, which is computed from $\beta_{0k}$ after fitting; `center = FALSE` in `bf()` puts the prior on the usual intercept instead. The precision $\phi$ is a single parameter unless it gets its own formula, such as `phi ~ w` in `bf()`. It is then modeled on the log scale, which keeps it positive. Group-level terms such as `(1 | site)` add to $\theta_{ik}$ in the usual way. -->
+<p><span class="math display">\[
+\begin{aligned}
+\theta_{i1} &amp;= 0, \qquad
+\theta_{ik} = \beta_{0k} + (\mathbf{x}_i - \bar{\mathbf{x}})^\top \boldsymbol{\beta}_k,
+\qquad k = 2, \ldots, K, \\
+\phi_i &amp;= \phi
+\qquad \text{or} \qquad
+\log \phi_i = \gamma_0 + (\mathbf{w}_i - \bar{\mathbf{w}})^\top \boldsymbol{\gamma} .
+\end{aligned}
+\]</span></p>
+<!-- The model generates a composition in three steps. First, each category gets a latent utility: its linear predictor plus a standard Gumbel error, drawn independently for each category. Second, the utilities decide which categories are present. Category $k$ is present unless its utility falls more than $c_k$ below the largest of the other categories' utilities. A negative threshold means that the category is present only when its utility is larger than every other category's by at least $-c_k$. With negative thresholds it can happen that no category is present; such a draw is discarded and the utilities are drawn again, so the model describes compositions given that at least one category is present. (With thresholds of 0 or more, the category with the largest utility is always present.) Third, the shares are filled in. Absent categories have a share of 0, and a category present on its own has a share of 1. When two or more categories are present, their shares follow a Dirichlet distribution whose means are the softmax of their linear predictors, taken over the present categories only. The same linear predictors $\theta_{ik}$ appear in the first and third steps, so a covariate that raises a category's mean share also makes it more likely to be present. -->
+<p>Given these linear models for <span class="math inline">\(\theta_{ik}\)</span>, the model first determines the probability that <span class="math inline">\(y_{ik}\)</span> equals 0 vs.&nbsp;non-zero by scaling the latent utility of each category with a non-zero proportion, which are represented by the matrix <span class="math inline">\(A_i\)</span> for a given observation <span class="math inline">\(i\)</span>:</p>
+<p><span class="math display">\[
+\begin{aligned}
+z_{ik} &amp;= \theta_{ik} + \epsilon_{ik},
+\qquad \epsilon_{ik} \overset{\text{iid}}{\sim} \operatorname{Gumbel}(0, 1), \\
+A_i &amp;= \Bigl\{k : z_{ik} - \max_{j \ne k} z_{ij} \ge -c_k\Bigr\}
+\quad \text{given } A_i \ne \varnothing,
+\qquad n_i = |A_i|, \\
+y_{ik} &amp;= 0 \quad (k \notin A_i), \qquad
+y_{ik} = 1 \quad (A_i = \{k\}), \\
+\mathbf{y}_{iA_i} \mid A_i &amp;\sim
+\operatorname{Dirichlet}\bigl(\phi_i \boldsymbol{\mu}_{iA_i}\bigr)
+\quad (n_i \ge 2),
+\qquad \mu_{ik} = \frac{e^{\theta_{ik}}}{\sum_{j \in A_i} e^{\theta_{ij}}} .
+\end{aligned}
+\]</span></p>
+<p>The presence of a category in <span class="math inline">\(A_i\)</span> is the probability of a non-zero share, and to calculate it, the model must consider the probability that each non-zero category could be the most likely category. This step is very important because the probability of a non-zero proportion is defined as being relative to the most likely category. In the formula below, <span class="math inline">\(G_k\)</span> and <span class="math inline">\(g_k\)</span> are the distribution function and the density of category <span class="math inline">\(k\)</span>’s utility, a Gumbel distribution centered at <span class="math inline">\(\theta_k\)</span>, and <span class="math inline">\([x]_+\)</span> stands for <span class="math inline">\(\max(x, 0)\)</span>. The likelihood considers each category in turn, and then determines the probability of a non-zero share relative to this category for all other cateogries:</p>
+<p><span class="math display">\[
+G_k(z) = \exp\bigl(-e^{\theta_k - z}\bigr), \qquad
+g_k(z) = e^{\theta_k - z}\, G_k(z)
+\]</span></p>
+<p>The likelihood then calculates this comparison for all possible categories in <span class="math inline">\(A_i\)</span> both individually and collectively: <span class="math display">\[
+H_{m,A}(t, \ell) =
+\prod_{k \in A \setminus \{m\}} \bigl[G_k(t - \ell) - G_k(t - c_k)\bigr]_+
+\prod_{k \notin A \cup \{m\}} G_k\bigl(t - \max(c_k, \ell)\bigr) .
+\]</span></p>
+<p>Averaging over the each possible most likely category <span class="math inline">\(m\)</span> and it’s latent score/utlity <span class="math inline">\(t\)</span> gives a probability estimate for all non-zero categories as <span class="math inline">\(P^\ast(A)\)</span>, which is the probability that each category <span class="math inline">\(A_i\)</span> are non-zero, as well as the threshold <span class="math inline">\(d_m\)</span>, the latent distance between the top category and the rest:</p>
+<p><span class="math display">\[
+P^\ast(A) =
+\sum_{m \in A} \int_{-\infty}^{\infty} g_m(t)\, H_{m,A}(t, d_m)\, dt
++ \sum_{m \notin A} \int_{-\infty}^{\infty} g_m(t)
+\bigl[H_{m,A}(t, 0) - H_{m,A}(t, d_m)\bigr]\, dt .
+\]</span></p>
+<p>To speed up computations, the package estimates these integrals for <span class="math inline">\(P^*(A)\)</span> using a closed-form solution. If <span class="math inline">\(w_k = e^{\theta_k}\)</span> for the latent score of category <span class="math inline">\(k\)</span>, then each factor <span class="math inline">\(G_k(t - \ell) - G_k(t - c_k)\)</span> in <span class="math inline">\(H_{m,A}\)</span> is a difference of two terms. Multiplying the factors out gives one term for each subset <span class="math inline">\(S\)</span>, which contains a particular combination of non-zero proportions. Each term integrates to a ratio of weights. In <span class="math inline">\(\Lambda_{m,A,S}(\ell)\)</span>, the weight of each other category is multiplied by <span class="math inline">\(e\)</span> raised to how far its utility must fall below the most likely category:</p>
+<p><span class="math display">\[
+\begin{aligned}
+\int_{-\infty}^{\infty} g_m(t)\, H_{m,A}(t, \ell)\, dt
+&amp;= \mathbf{1}\Bigl[\min_{k \in A \setminus \{m\}} c_k &gt; \ell\Bigr]
+\sum_{S \subseteq A \setminus \{m\}}
+\frac{(-1)^{|S|}\, w_m}{w_m + \Lambda_{m,A,S}(\ell)}, \\
+\Lambda_{m,A,S}(\ell) &amp;= \sum_{k \in A \setminus (S \cup \{m\})} w_k e^{\ell}
++ \sum_{k \in S} w_k e^{c_k}
++ \sum_{k \notin A \cup \{m\}} w_k e^{\max(c_k, \ell)} .
+\end{aligned}
+\]</span></p>
+<p>The code in the package uses a recursion (building the probability table from individual probabilities to joint probabilities) to avoid computational collapse. Even so, a set of <span class="math inline">\(n\)</span> present categories has <span class="math inline">\(2^{n-1}\)</span> subsets for each most likely category, which can add up to considerable computation.</p>
+<p><span class="math display">\[
+\begin{aligned}
+\int_{-\infty}^{\infty} g_m(t)\, H_{m,A}(t, \ell)\, dt
+&amp;= \frac{w_m}{\lambda}\, Q\bigl(A \setminus \{m\}\bigr), \\
+\lambda &amp;= w_m + \sum_{k \in A \setminus \{m\}} w_k e^{\ell}
++ \sum_{k \notin A \cup \{m\}} w_k e^{\max(c_k, \ell)},
+\qquad \delta_k = w_k \bigl[e^{c_k} - e^{\ell}\bigr]_+, \\
+Q(\varnothing) &amp;= 1, \qquad
+Q(S) = \frac{\sum_{j \in S} \delta_j\, Q(S \setminus \{j\})}
+{\lambda + \sum_{j \in S} \delta_j} .
+\end{aligned}
+\]</span></p>
+<p>While this step takes some time to compute, the likelihood is much more straightforward. Once we know the probability of non-zero categories, <span class="math inline">\(P_i^\ast\)</span>, we can then inflate/deflate the Dirichlet regression for the actual values of the non-zero proportions:</p>
+<p><span class="math display">\[
+p(\mathbf{y}_i \mid \boldsymbol{\theta}_i, \phi_i, \mathbf{c}) =
+\frac{P_i^\ast(A_i)}{1 - P_i^\ast(\varnothing)} \times
+\begin{cases}
+1, &amp; n_i = 1, \\[6pt]
+\dfrac{\Gamma(\phi_i)}{\prod_{k \in A_i} \Gamma(\phi_i \mu_{ik})}
+\displaystyle\prod_{k \in A_i} y_{ik}^{\phi_i \mu_{ik} - 1}, &amp; n_i \ge 2.
+\end{cases}
+\]</span></p>
+<p>Taking logs gives the log-likelihood:</p>
+<p><span class="math display">\[
+\begin{aligned}
+\log p(\mathbf{y} \mid \boldsymbol{\beta}, \phi, \mathbf{c})
+= \sum_{i=1}^{N} \Bigl[\log P_i^\ast(A_i) - \log\bigl(1 - P_i^\ast(\varnothing)\bigr)\Bigr]
+&amp;+ \sum_{i:\, n_i \ge 2} \Bigl[\log \Gamma(\phi_i)
+- \sum_{k \in A_i} \log \Gamma(\phi_i \mu_{ik}) \\
+&amp;\qquad + \sum_{k \in A_i} (\phi_i \mu_{ik} - 1) \log y_{ik}\Bigr] .
+\end{aligned}
+\]</span></p>
+<p><strong>Priors.</strong> The default priors for these models in <code>ordbetareg()</code> are below. <code>coef_prior_mean</code> and <code>coef_prior_SD</code> change the normal prior on the coefficients, and <code>intercept_prior_mean</code> and <code>intercept_prior_SD</code> replace the Student <span class="math inline">\(t\)</span> prior on the intercepts with a normal prior. <code>phi_prior</code> is the rate of the exponential prior on a constant <span class="math inline">\(\phi\)</span>, so the default has a prior mean of 10. When <span class="math inline">\(\phi\)</span> is modeled, <code>phi_intercept_prior_mean</code> and <code>phi_intercept_prior_SD</code> set the prior on <span class="math inline">\(\gamma_0\)</span>, and <code>phi_coef_prior_mean</code> and <code>phi_coef_prior_SD</code> the prior on <span class="math inline">\(\boldsymbol{\gamma}\)</span>. Each threshold, the reference category’s included, has a normal prior with a standard deviation of 3. The thresholds are named <code>cutA</code>, <code>cutB</code>, … by column position, and a prior for one of them passed to <code>extra_prior</code> replaces the default.</p>
+<p><span class="math display">\[
+\begin{aligned}
+\beta_{0k} &amp;\sim \text{Student-}t_3(0,\ 2.5), \qquad
+\beta_{kp} \sim \operatorname{N}(0,\ 5^2), \qquad k = 2, \ldots, K, \\
+\phi &amp;\sim \operatorname{Exponential}(0.1)
+\qquad \text{or} \qquad
+\gamma_0 \sim \text{Student-}t_3(0,\ 2.5), \quad \gamma_p \sim \operatorname{N}(0,\ 5^2), \\
+c_k &amp;\sim \operatorname{N}(0,\ 3^2), \qquad k = 1, \ldots, K .
+\end{aligned}
+\]</span></p>
+<p>The log priors with the log-likelihood define the full log posterior:</p>
+<p><span class="math display">\[
+\log p(\boldsymbol{\beta}, \phi, \mathbf{c} \mid \mathbf{y})
+= \log p(\mathbf{y} \mid \boldsymbol{\beta}, \phi, \mathbf{c})
++ \log p(\boldsymbol{\beta}) + \log p(\phi) + \log p(\mathbf{c})
++ \text{const.}
+\]</span></p>
+<p>To better understand this new distribution, the package includes an interactive Shiny application for the distribution, which can be accessed by running <code>explore_ordered_dirichlet()</code> from the R console. The function will open an interactive app that displays all the relevant parameters (the app needs the <code>shiny</code> and <code>bslib</code> packages to run).</p>
+</section>
+<section id="zero-augmented-dirichlet-regression-zadr" class="level4">
+<h4 class="anchored" data-anchor-id="zero-augmented-dirichlet-regression-zadr">Zero-Augmented Dirichlet Regression (ZADR)</h4>
+<p>By direct analogue to the ZOIB model for univariate proportions, the ZADR model has to consider each possible combination of categories being equal to 0 or non-zero (a positive proportional value). That is, for any number of categories <span class="math inline">\(K\)</span>, the model must consider the possibility that these categories could have <span class="math inline">\(2^K - 1\)</span> patterns of non-zero and zero components (i.e., all apples, apples and bananas, etc). This computational burden is significant, and in this variant of the model, these probabilities are estimated given a Dirichlet prior. It is important to note that the default prior <span class="math inline">\(\alpha=1\)</span> can be informative when the number of categories is large. This is because an <span class="math inline">\(\alpha=1\)</span> prior spreads the probability across all possible patterns, but only a few patterns may actually exist in the data. To address this issue, a smaller value of <span class="math inline">\(\alpha\)</span> (0.1 or equivalent) may be a better default when <span class="math inline">\(K\)</span> is greater than 3 or 4.</p>
+<p>The ZADR calculates the same probabilities as the ordered Dirichlet, but does so with the additional requirement that the probability of a non-zero proportion is <em>independent</em> of the actual value of the proportion. As such, the model has to explicitly account for the full possibility of non-zero patterns. We first define all the non-zero patterns as <span class="math inline">\(B = 2^K - 1\)</span> where each pattern has its own probability <span class="math inline">\(\psi_b\)</span>. The package estimates these probabilities as positive weights <span class="math inline">\(\omega_b\)</span> divided by their total, so that they add up to 1. The weights are named <code>patA</code>, <code>patAB</code>, … in the output, after the letters of the categories present, and <code>zadr_patterns()</code> returns the probabilities <span class="math inline">\(\psi_b\)</span>.</p>
+<p><span class="math display">\[
+\psi_b = \frac{\omega_b}{\sum_{b' = 1}^{B} \omega_{b'}},
+\qquad b = 1, \ldots, B = 2^K - 1 .
+\]</span></p>
+<p>Unlike the ordered Dirichlet distribution, the category weights are not influenced by covariates (this would require a separate set of covariate coefficients for each pattern to preserve independence). The model averages over all the observed patterns stored in the matrices <span class="math inline">\(A_i\)</span>, and then deflates the non-zero Dirichlet component:</p>
+<p><span class="math display">\[
+\begin{aligned}
+A_i &amp;\sim \operatorname{Categorical}\bigl(\psi_1, \ldots, \psi_B\bigr)
+\ \text{over}\ A^{(1)}, \ldots, A^{(B)}, \qquad n_i = |A_i|, \\
+y_{ik} &amp;= 0 \quad (k \notin A_i), \qquad
+y_{ik} = 1 \quad (A_i = \{k\}), \\
+\mathbf{y}_{iA_i} \mid A_i &amp;\sim
+\operatorname{Dirichlet}\bigl(\phi_i \boldsymbol{\mu}_{iA_i}\bigr)
+\quad (n_i \ge 2),
+\qquad \mu_{ik} = \frac{e^{\theta_{ik}}}{\sum_{j \in A_i} e^{\theta_{ij}}} .
+\end{aligned}
+\]</span></p>
+<p>The likelihood for a given observation <span class="math inline">\(i\)</span> is represented by multiplying the probability of its pattern, <span class="math inline">\(\psi_{b(i)}\)</span>, where <span class="math inline">\(b(i)\)</span> is the pattern of observation <span class="math inline">\(i\)</span>, with the Dirichlet likelihood for its nonzero shares:</p>
+<p><span class="math display">\[
+p(\mathbf{y}_i \mid \boldsymbol{\theta}_i, \phi_i, \boldsymbol{\psi}) =
+\psi_{b(i)} \times
+\begin{cases}
+1, &amp; n_i = 1, \\[6pt]
+\dfrac{\Gamma(\phi_i)}{\prod_{k \in A_i} \Gamma(\phi_i \mu_{ik})}
+\displaystyle\prod_{k \in A_i} y_{ik}^{\phi_i \mu_{ik} - 1}, &amp; n_i \ge 2.
+\end{cases}
+\]</span></p>
+<p>Which can then be converted to the following log-likelihood that is sampled via Stan:</p>
+<p><span class="math display">\[
+\begin{aligned}
+\log p(\mathbf{y} \mid \boldsymbol{\beta}, \phi, \boldsymbol{\omega})
+= \sum_{b=1}^{B} N_b \log \psi_b
+&amp;+ \sum_{i:\, n_i \ge 2} \Bigl[\log \Gamma(\phi_i)
+- \sum_{k \in A_i} \log \Gamma(\phi_i \mu_{ik}) \\
+&amp;\qquad + \sum_{k \in A_i} (\phi_i \mu_{ik} - 1) \log y_{ik}\Bigr],
+\qquad \log \psi_b = \log \omega_b - \log \sum_{b'} \omega_{b'} .
+\end{aligned}
+\]</span></p>
+<p>The priors are broadly similar to ordered Dirichlet with teh important exception of the prior weights on the probabilities of each pattern, argument <code>dirichlet_prior</code>. These are defined as 1 by default, but it’s important to note that this can be an informative prior because it assigns equal probability to each possible pattern of non-zero categories in the data. Given that this number increases exponentially in <span class="math inline">\(k\)</span>, it is entirely possible that only a much smaller subset of patterns are actually observed, which puts a lot of prior weight on patterns that are never observed (i.e., <span class="math inline">\(A_i\)</span> is sparse). As a consequence, and as we show later in the empirical section, setting the pattern probability <span class="math inline">\(\psi_b\)</span> to a lower value like 0.1 can result in a better fit (though perhaps less generalizability to patterns not in the data):</p>
+<p><span class="math display">\[
+\begin{aligned}
+\omega_b &amp;\overset{\text{ind}}{\sim} \operatorname{Gamma}(\alpha_b,\ 1)
+\quad \Longrightarrow \quad
+(\psi_1, \ldots, \psi_B) \sim \operatorname{Dirichlet}(\alpha_1, \ldots, \alpha_B),
+\qquad \alpha_b = \alpha = 1 \ \text{by default}, \\
+\beta_{0k} &amp;\sim \text{Student-}t_3(0,\ 2.5), \qquad
+\beta_{kp} \sim \operatorname{N}(0,\ 5^2), \qquad
+\phi \sim \operatorname{Exponential}(0.1) .
+\end{aligned}
+\]</span></p>
+<p>Adding the log priors to the log-likelihood produces the log posterior:</p>
+<p><span class="math display">\[
+\log p(\boldsymbol{\beta}, \phi, \boldsymbol{\omega} \mid \mathbf{y})
+= \log p(\mathbf{y} \mid \boldsymbol{\beta}, \phi, \boldsymbol{\omega})
++ \log p(\boldsymbol{\beta}) + \log p(\phi) + \log p(\boldsymbol{\omega})
++ \text{const.}
+\]</span></p>
+</section>
+</section>
+</section>
+<section id="code-and-examples" class="level2">
+<h2 class="anchored" data-anchor-id="code-and-examples">Code and Examples</h2>
+<p>In a similar way to how the original ordered beta regression was defined in<code>ordbetareg()</code>, ordered Dirichlet and ZADR are defined in this package as <code>brms</code> custom families. As a result, all the <code>brms</code> helper functions work for these models, including <code>summary()</code>, <code>posterior_epred()</code>, <code>posterior_predict()</code>, <code>log_lik()</code> and <code>loo()</code>. The output of the <code>ordbetareg()</code> function for these models includes:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Parameter</th>
+<th>Name in the output</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Coefficients of category <code>y2</code></td>
+<td><code>muy2_Intercept</code>, <code>muy2_x</code>, …</td>
+</tr>
+<tr class="even">
+<td>Precision <span class="math inline">\(\phi\)</span></td>
+<td><code>phi</code> (or <code>phi_Intercept</code>, … with <code>phi ~ x</code>)</td>
+</tr>
+<tr class="odd">
+<td>Thresholds (ordered Dirichlet)</td>
+<td><code>cutA</code>, <code>cutB</code>, …, by column position</td>
+</tr>
+<tr class="even">
+<td>Pattern weights (ZADR)</td>
+<td><code>patA</code>, <code>patAB</code>, …, the letters of the categories present</td>
+</tr>
+</tbody>
+</table>
+<p>As defined above, the ZADR estimates the pattern probabilities as positive weights; <code>zadr_patterns()</code> returns the probabilities. To use a different reference category, put it first in <code>cbind()</code>.</p>
+</section>
+<section id="example-1-life-on-kelp-forest-reefs" class="level2">
+<h2 class="anchored" data-anchor-id="example-1-life-on-kelp-forest-reefs">Example 1: life on kelp forest reefs</h2>
+<p>In this section, we explore the differences between the models using a dataset that is included in the package: <code>kelp_forest_cover</code>, which comes from the Santa Barbara Coastal Long Term Ecological Research program (Reed and Miller 2025). The dataset records the presence of several species of ocean plants from the observations of divers for different sections (transects) of the ocean floor off the coast of southern California.</p>
+<p>From 2014 to 2016 an El Niño followed a period of unusually warm water, and the data show the effect of the heatwave on the presence of these species (Reed et al.&nbsp;2016). We can use the pre and post-El Niño periods to see how the species differentialy fared as water warmed. These changes over time are also helpful for diagnosing differences between the ordered Dirichlet and ZADR models.</p>
+<p>In the following code I load the data, and then define the outcome as a proportion by dividing the area of a species by the total area for a given location at a given year:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(<span class="st">"kelp_forest_cover"</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>groups <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"red_algae"</span>, <span class="st">"brown_algae"</span>, <span class="st">"green_algae"</span>, <span class="st">"sponges"</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>            <span class="st">"cnidarians"</span>, <span class="st">"bryozoans"</span>, <span class="st">"tunicates"</span>, <span class="st">"other_inverts"</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>total <span class="ot">&lt;-</span> <span class="fu">rowSums</span>(kelp_forest_cover[groups])</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>kelp <span class="ot">&lt;-</span> kelp_forest_cover[total <span class="sc">&gt;</span> <span class="dv">0</span>, ]</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>kelp[groups] <span class="ot">&lt;-</span> kelp[groups] <span class="sc">/</span> total[total <span class="sc">&gt;</span> <span class="dv">0</span>]</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>kelp<span class="sc">$</span>period <span class="ot">&lt;-</span> <span class="fu">cut</span>(kelp<span class="sc">$</span>year, <span class="at">breaks =</span> <span class="fu">c</span>(<span class="dv">1999</span>, <span class="dv">2013</span>, <span class="dv">2016</span>, <span class="dv">2025</span>),</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>                   <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"before"</span>, <span class="st">"heatwave"</span>, <span class="st">"after"</span>))</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">transects =</span> <span class="fu">nrow</span>(kelp), <span class="at">dropped =</span> <span class="fu">sum</span>(total <span class="sc">==</span> <span class="dv">0</span>))</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; transects   dropped </span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      1052         4</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(kelp<span class="sc">$</span>period)</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   before heatwave    after </span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      528      132      392</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The table below shows how the proportions changed over the course of the heat wave:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>kelp_long <span class="ot">&lt;-</span> kelp <span class="sc">|&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="fu">all_of</span>(groups), <span class="at">names_to =</span> <span class="st">"category"</span>, <span class="at">values_to =</span> <span class="st">"share"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">category =</span> <span class="fu">factor</span>(category, <span class="at">levels =</span> groups))</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>kelp_long <span class="sc">|&gt;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(category, period) <span class="sc">|&gt;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">value =</span> <span class="fu">sprintf</span>(<span class="st">"%.3f (%.0f%%)"</span>, <span class="fu">mean</span>(share), <span class="dv">100</span> <span class="sc">*</span> <span class="fu">mean</span>(share <span class="sc">==</span> <span class="dv">0</span>)),</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>            <span class="at">.groups =</span> <span class="st">"drop"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> period, <span class="at">values_from =</span> value) <span class="sc">|&gt;</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">"Group"</span>, <span class="st">"Before (2000-2013)"</span>, <span class="st">"Heatwave (2014-2016)"</span>,</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>                             <span class="st">"After (2017-2025)"</span>),</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>               <span class="at">caption =</span> <span class="st">"Mean share and, in parentheses, the percent of transects where the group is absent"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<table class="caption-top table">
+<caption>Mean share and, in parentheses, the percent of transects where the group is absent</caption>
+<colgroup>
+<col style="width: 19%">
+<col style="width: 26%">
+<col style="width: 29%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Group</th>
+<th style="text-align: left;">Before (2000-2013)</th>
+<th style="text-align: left;">Heatwave (2014-2016)</th>
+<th style="text-align: left;">After (2017-2025)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">red_algae</td>
+<td style="text-align: left;">0.433 (2%)</td>
+<td style="text-align: left;">0.462 (1%)</td>
+<td style="text-align: left;">0.402 (3%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">brown_algae</td>
+<td style="text-align: left;">0.185 (10%)</td>
+<td style="text-align: left;">0.274 (4%)</td>
+<td style="text-align: left;">0.199 (8%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">green_algae</td>
+<td style="text-align: left;">0.009 (79%)</td>
+<td style="text-align: left;">0.016 (68%)</td>
+<td style="text-align: left;">0.012 (72%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">sponges</td>
+<td style="text-align: left;">0.030 (53%)</td>
+<td style="text-align: left;">0.004 (80%)</td>
+<td style="text-align: left;">0.030 (55%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">cnidarians</td>
+<td style="text-align: left;">0.083 (20%)</td>
+<td style="text-align: left;">0.056 (38%)</td>
+<td style="text-align: left;">0.049 (26%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">bryozoans</td>
+<td style="text-align: left;">0.087 (34%)</td>
+<td style="text-align: left;">0.078 (30%)</td>
+<td style="text-align: left;">0.143 (21%)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">tunicates</td>
+<td style="text-align: left;">0.023 (48%)</td>
+<td style="text-align: left;">0.014 (58%)</td>
+<td style="text-align: left;">0.020 (53%)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">other_inverts</td>
+<td style="text-align: left;">0.150 (11%)</td>
+<td style="text-align: left;">0.096 (16%)</td>
+<td style="text-align: left;">0.145 (11%)</td>
+</tr>
+</tbody>
+</table>
+<p>We fit the ordered Dirichlet model using the code below. We allow red algae to be the reference category by including them as the first category in the <code>cbind()</code> function in the formula. This means that all of our covariates are defined <em>relative</em> to the area observed for red algae. Our linear model includes a <code>period</code> covariate for the pre/post El Nino period and a random intercept for each site.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>kelp_formula <span class="ot">&lt;-</span> <span class="fu">cbind</span>(red_algae, brown_algae, green_algae, sponges,</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>                      cnidarians, bryozoans, tunicates, other_inverts) <span class="sc">~</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  period <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> site)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co"># adapt_delta = 0.95 (the default is 0.8) makes the sampler take smaller</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="co"># steps, which helps it avoid divergent transitions</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>kelp_fit_od <span class="ot">&lt;-</span> <span class="fu">ordbetareg</span>(kelp_formula, <span class="at">data =</span> kelp,</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>                          <span class="at">family =</span> <span class="st">"ordered_dirichlet"</span>,</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>                          <span class="at">control =</span> <span class="fu">list</span>(<span class="at">adapt_delta =</span> <span class="fl">0.95</span>),</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>                          <span class="at">chains =</span> <span class="dv">4</span>, <span class="at">cores =</span> <span class="dv">4</span>, <span class="at">seed =</span> <span class="dv">2024</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>We can next fit a ZADR model simply by changing the <code>family</code> argument:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># a smaller prior on the patterns of zeros than the default of 1: see the text</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>kelp_fit_zadr <span class="ot">&lt;-</span> <span class="fu">ordbetareg</span>(kelp_formula, <span class="at">data =</span> kelp, <span class="at">family =</span> <span class="st">"zadr"</span>,</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>                            <span class="at">dirichlet_prior =</span> <span class="fl">0.1</span>,</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>                            <span class="at">chains =</span> <span class="dv">4</span>, <span class="at">cores =</span> <span class="dv">4</span>, <span class="at">seed =</span> <span class="dv">2024</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>We set <code>dirichlet_prior = 0.1</code> rather than the default of 1. With eight groups there are 255 possible patterns of zeros, but only 84 of them occur among the 1052 transects. The default prior adds one imaginary transect to each pattern, 255 in all, so the posterior would put 13.1% of the probability on patterns that never occur in the data. With 0.1 the prior adds 25.5 imaginary transects, and the posterior puts 1.6% on those patterns. Without <code>dirichlet_prior</code>, <code>ordbetareg()</code> warns about the default prior whenever there are more than three categories.</p>
+<p>We first check the models for convergence:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>check_fit <span class="ot">&lt;-</span> <span class="cf">function</span>(fit) {</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  np <span class="ot">&lt;-</span> <span class="fu">nuts_params</span>(fit)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">max_rhat =</span> <span class="fu">max</span>(<span class="fu">rhat</span>(fit), <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">divergent =</span> <span class="fu">sum</span>(np<span class="sc">$</span>Value[np<span class="sc">$</span>Parameter <span class="sc">==</span> <span class="st">"divergent__"</span>]))</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sapply</span>(<span class="fu">list</span>(<span class="st">`</span><span class="at">Ordered Dirichlet</span><span class="st">`</span> <span class="ot">=</span> kelp_fit_od, <span class="at">ZADR =</span> kelp_fit_zadr), check_fit)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;           Ordered Dirichlet     ZADR</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; max_rhat           1.005998 1.017043</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; divergent          0.000000 0.000000</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="coefficients" class="level3">
+<h3 class="anchored" data-anchor-id="coefficients">Coefficients</h3>
+<p>We can interpret the coefficients as representing the increase in the probability of observing a species <em>relative</em> to the refernce category, red algae. The raw coefficients are on the scale of the latent score/utilities, and as such have no direct meaning in terms of the actual proportions, though they can be interpreted in the sense of sign and relative magnitude:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>coef_table <span class="ot">&lt;-</span> <span class="cf">function</span>(fits) {</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">bind_rows</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(fits), <span class="cf">function</span>(m) {</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    est <span class="ot">&lt;-</span> <span class="fu">fixef</span>(fits[[m]], <span class="at">probs =</span> <span class="fu">c</span>(<span class="fl">0.05</span>, <span class="fl">0.95</span>))</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">data.frame</span>(<span class="at">parameter =</span> <span class="fu">rownames</span>(est), <span class="at">model =</span> m,</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>               <span class="at">value =</span> <span class="fu">sprintf</span>(<span class="st">"%.2f [%.2f, %.2f]"</span>, est[, <span class="st">"Estimate"</span>],</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>                               est[, <span class="st">"Q5"</span>], est[, <span class="st">"Q95"</span>]))</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>  })) <span class="sc">|&gt;</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> model, <span class="at">values_from =</span> value)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>kelp_coefs <span class="ot">&lt;-</span> <span class="fu">coef_table</span>(<span class="fu">list</span>(<span class="st">`</span><span class="at">Ordered Dirichlet</span><span class="st">`</span> <span class="ot">=</span> kelp_fit_od, <span class="at">ZADR =</span> kelp_fit_zadr))</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>kelp_coefs <span class="sc">|&gt;</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">grepl</span>(<span class="st">"Intercept"</span>, parameter)) <span class="sc">|&gt;</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">caption =</span> <span class="st">"Effects of the periods: posterior means and 90% intervals"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<table class="caption-top table">
+<caption>Effects of the periods: posterior means and 90% intervals</caption>
+<colgroup>
+<col style="width: 41%">
+<col style="width: 29%">
+<col style="width: 29%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">parameter</th>
+<th style="text-align: left;">Ordered Dirichlet</th>
+<th style="text-align: left;">ZADR</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">mubrownalgae_periodheatwave</td>
+<td style="text-align: left;">0.19 [0.08, 0.30]</td>
+<td style="text-align: left;">0.17 [0.05, 0.28]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">mubrownalgae_periodafter</td>
+<td style="text-align: left;">0.10 [0.01, 0.19]</td>
+<td style="text-align: left;">0.09 [0.00, 0.17]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">mugreenalgae_periodheatwave</td>
+<td style="text-align: left;">0.20 [-0.01, 0.41]</td>
+<td style="text-align: left;">-0.01 [-0.29, 0.26]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">mugreenalgae_periodafter</td>
+<td style="text-align: left;">0.26 [0.09, 0.42]</td>
+<td style="text-align: left;">0.13 [-0.08, 0.33]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">musponges_periodheatwave</td>
+<td style="text-align: left;">-0.99 [-1.25, -0.73]</td>
+<td style="text-align: left;">-0.50 [-0.83, -0.20]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">musponges_periodafter</td>
+<td style="text-align: left;">-0.10 [-0.22, 0.02]</td>
+<td style="text-align: left;">-0.05 [-0.19, 0.11]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">mucnidarians_periodheatwave</td>
+<td style="text-align: left;">-0.42 [-0.58, -0.26]</td>
+<td style="text-align: left;">-0.24 [-0.42, -0.08]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">mucnidarians_periodafter</td>
+<td style="text-align: left;">-0.22 [-0.33, -0.12]</td>
+<td style="text-align: left;">-0.22 [-0.34, -0.11]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">mubryozoans_periodheatwave</td>
+<td style="text-align: left;">-0.11 [-0.26, 0.03]</td>
+<td style="text-align: left;">-0.15 [-0.30, 0.01]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">mubryozoans_periodafter</td>
+<td style="text-align: left;">0.43 [0.33, 0.53]</td>
+<td style="text-align: left;">0.39 [0.28, 0.49]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">mutunicates_periodheatwave</td>
+<td style="text-align: left;">-0.46 [-0.65, -0.27]</td>
+<td style="text-align: left;">-0.35 [-0.59, -0.12]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">mutunicates_periodafter</td>
+<td style="text-align: left;">-0.12 [-0.24, 0.01]</td>
+<td style="text-align: left;">-0.05 [-0.20, 0.09]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">muotherinverts_periodheatwave</td>
+<td style="text-align: left;">-0.53 [-0.66, -0.39]</td>
+<td style="text-align: left;">-0.55 [-0.70, -0.40]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">muotherinverts_periodafter</td>
+<td style="text-align: left;">-0.03 [-0.12, 0.06]</td>
+<td style="text-align: left;">-0.04 [-0.14, 0.05]</td>
+</tr>
+</tbody>
+</table>
+<p>The coefficients for <code>period</code> vary across species. In particular, the heatwave coefficient of sponges is -0.99 in the ordered Dirichlet and -0.50 in the ZADR, and that of cnidarians -0.42 and -0.24, show considerable changes pre/post El Nino. However, it’s important to note that the ZADR’s coefficients are only derived from the Dirichlet part o the model, not prediction of non-zero proportions, because there are too many patterns to include the <code>period</code> covariate (it would require an additional 255 parameters, one for each possible pattern of zero proportion categories). As such, the ordered Dirichlet has an advantage because it can take into account not only changes in <em>observed</em> proportions but also whether a proportion was 0 or more than 0.</p>
+<p>We can also look at the precision <span class="math inline">\(\phi\)</span> (how closely concentrated the proportions are around the average value) from the ordered Dirichlet and the cutpoints/ thresholds for each species:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>kelp_cuts <span class="ot">&lt;-</span> <span class="fu">posterior_summary</span>(kelp_fit_od,</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>                               <span class="at">variable =</span> <span class="fu">c</span>(<span class="st">"phi"</span>, <span class="fu">paste0</span>(<span class="st">"cut"</span>, LETTERS[<span class="dv">1</span><span class="sc">:</span><span class="dv">8</span>])),</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>                               <span class="at">probs =</span> <span class="fu">c</span>(<span class="fl">0.05</span>, <span class="fl">0.95</span>))</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(kelp_cuts, <span class="at">digits =</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">Estimate</th>
+<th style="text-align: right;">Est.Error</th>
+<th style="text-align: right;">Q5</th>
+<th style="text-align: right;">Q95</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">phi</td>
+<td style="text-align: right;">11.11</td>
+<td style="text-align: right;">0.22</td>
+<td style="text-align: right;">10.74</td>
+<td style="text-align: right;">11.47</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">cutA</td>
+<td style="text-align: right;">3.93</td>
+<td style="text-align: right;">0.14</td>
+<td style="text-align: right;">3.70</td>
+<td style="text-align: right;">4.16</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">cutB</td>
+<td style="text-align: right;">3.73</td>
+<td style="text-align: right;">0.09</td>
+<td style="text-align: right;">3.58</td>
+<td style="text-align: right;">3.88</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">cutC</td>
+<td style="text-align: right;">1.95</td>
+<td style="text-align: right;">0.10</td>
+<td style="text-align: right;">1.78</td>
+<td style="text-align: right;">2.12</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">cutD</td>
+<td style="text-align: right;">2.55</td>
+<td style="text-align: right;">0.08</td>
+<td style="text-align: right;">2.43</td>
+<td style="text-align: right;">2.68</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">cutE</td>
+<td style="text-align: right;">3.52</td>
+<td style="text-align: right;">0.07</td>
+<td style="text-align: right;">3.40</td>
+<td style="text-align: right;">3.64</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">cutF</td>
+<td style="text-align: right;">3.16</td>
+<td style="text-align: right;">0.07</td>
+<td style="text-align: right;">3.04</td>
+<td style="text-align: right;">3.27</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">cutG</td>
+<td style="text-align: right;">2.78</td>
+<td style="text-align: right;">0.07</td>
+<td style="text-align: right;">2.67</td>
+<td style="text-align: right;">2.90</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">cutH</td>
+<td style="text-align: right;">3.75</td>
+<td style="text-align: right;">0.08</td>
+<td style="text-align: right;">3.62</td>
+<td style="text-align: right;">3.88</td>
+</tr>
+</tbody>
+</table>
+<p>Red algae have the largest threshold/cutpoint because they are usually present in a given ocean location (3.9), while green algae, which were only rarely found to be present in a given area, have the smallest threshold/cutpoint at 2.0.</p>
+</section>
+<section id="calculating-expectedaverage-proportions" class="level3">
+<h3 class="anchored" data-anchor-id="calculating-expectedaverage-proportions">Calculating expected/average proportions</h3>
+<p>We can use the<code>posterior_epred()</code> function to determine the average/expected share/proportion of each species for our current data or new data, which involves averaging over the <em>all possible patterns</em> of observed (non-zero) species in the data. The result is an array of draws × rows × categories. With <code>re_formula = NA</code> it leaves out the reef effects so that the result is for the “average” reef. A small helper summarises such arrays:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>summarise_draws_by <span class="ot">&lt;-</span> <span class="cf">function</span>(draws, newdata, model) {</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  stat <span class="ot">&lt;-</span> <span class="cf">function</span>(f) <span class="fu">as.vector</span>(<span class="fu">apply</span>(draws, <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">3</span>), f))</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  cats <span class="ot">&lt;-</span> <span class="fu">dimnames</span>(draws)[[<span class="dv">3</span>]]</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(newdata[<span class="fu">rep</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(newdata)), <span class="at">times =</span> <span class="fu">length</span>(cats)), , <span class="at">drop =</span> <span class="cn">FALSE</span>],</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>             <span class="at">category =</span> <span class="fu">factor</span>(<span class="fu">rep</span>(cats, <span class="at">each =</span> <span class="fu">nrow</span>(newdata)), <span class="at">levels =</span> cats),</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>             <span class="at">model =</span> model,</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>             <span class="at">estimate =</span> <span class="fu">stat</span>(mean),</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>             <span class="at">lower =</span> <span class="fu">stat</span>(<span class="cf">function</span>(d) <span class="fu">quantile</span>(d, <span class="fl">0.05</span>)),</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>             <span class="at">upper =</span> <span class="fu">stat</span>(<span class="cf">function</span>(d) <span class="fu">quantile</span>(d, <span class="fl">0.95</span>)))</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>periods <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">period =</span> <span class="fu">factor</span>(<span class="fu">levels</span>(kelp<span class="sc">$</span>period), <span class="at">levels =</span> <span class="fu">levels</span>(kelp<span class="sc">$</span>period)))</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>period_labels <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="at">before =</span> <span class="st">"before"</span>, <span class="at">heatwave =</span> <span class="st">"during"</span>, <span class="at">after =</span> <span class="st">"after"</span>)   <span class="co"># for the plots</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>kelp_shares <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise_draws_by</span>(<span class="fu">posterior_epred</span>(kelp_fit_od, <span class="at">newdata =</span> periods, <span class="at">re_formula =</span> <span class="cn">NA</span>),</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>                     periods, <span class="st">"Ordered Dirichlet"</span>),</span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise_draws_by</span>(<span class="fu">posterior_epred</span>(kelp_fit_zadr, <span class="at">newdata =</span> periods, <span class="at">re_formula =</span> <span class="cn">NA</span>),</span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>                     periods, <span class="st">"ZADR"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(kelp_shares, <span class="fu">aes</span>(<span class="at">x =</span> period, <span class="at">y =</span> estimate, <span class="at">colour =</span> model)) <span class="sc">+</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_pointrange</span>(<span class="fu">aes</span>(<span class="at">ymin =</span> lower, <span class="at">ymax =</span> upper),</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>                  <span class="at">position =</span> <span class="fu">position_dodge</span>(<span class="at">width =</span> <span class="fl">0.5</span>), <span class="at">size =</span> <span class="fl">0.2</span>) <span class="sc">+</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span> category, <span class="at">ncol =</span> <span class="dv">4</span>, <span class="at">scales =</span> <span class="st">"free_y"</span>) <span class="sc">+</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_discrete</span>(<span class="at">labels =</span> period_labels) <span class="sc">+</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> model_colours) <span class="sc">+</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">"Expected share"</span>, <span class="at">colour =</span> <span class="cn">NULL</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="compositions-fig-kelp-epred-plot-1.png" class="img-fluid figure-img"></p>
+<figcaption>Expected share of each group before, during and after the heatwave, for a typical reef. Points are posterior means, bars 90% intervals. Each panel has its own scale.</figcaption>
+</figure>
+</div>
+<p>The models have similar predicted proportions, except for some species like sponges. This difference between the models appears to be due to the fact that the zero values for sponges in different areas increased over time, and only the ordered Dirichlet can capture this change in the probability of zero cover.</p>
+</section>
+<section id="marginal-effects-of-the-heatwave-with-marginaleffects" class="level3">
+<h3 class="anchored" data-anchor-id="marginal-effects-of-the-heatwave-with-marginaleffects">Marginal effects of the heatwave with <code>marginaleffects</code></h3>
+<p>We can get more meaningful values for the coefficients–percent changes in the species proportions–by using the <code>marginaleffects</code> package with a fitted model object. In particular, the <code>comparisons()</code> function can determine the expected value of species for each <code>period</code> (using <code>posterior_epred()</code>) and then subtracting the post-heat wave species level. We can interpret this quantity as the pre/post <em>marginal effect</em> of the heatwave in percents.</p>
+<p>We will use <code>re_formula = NA</code> to avoid modeling the reef effects (we will average across the different <code>site</code> / reeefs). The <code>datagrid()</code> function, which is used to prepare the data for the comparisons/model predictions, will add values for <code>site</code>, but because we have set <code>re_formula = NA</code>, <code>comparisons</code> will not create one estimate per reef but rather one average for all reefs.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(marginaleffects)</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>period_effects <span class="ot">&lt;-</span> <span class="cf">function</span>(fit, model) {</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">comparisons</span>(fit, <span class="at">variables =</span> <span class="st">"period"</span>,</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>              <span class="at">newdata =</span> <span class="fu">datagrid</span>(<span class="at">model =</span> fit, <span class="at">period =</span> <span class="st">"before"</span>),</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>              <span class="at">re_formula =</span> <span class="cn">NA</span>, <span class="at">conf_level =</span> <span class="fl">0.9</span>) <span class="sc">|&gt;</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">as.data.frame</span>() <span class="sc">|&gt;</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">transmute</span>(<span class="at">category =</span> <span class="fu">factor</span>(group, <span class="at">levels =</span> groups),</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>              <span class="at">contrast =</span> <span class="fu">factor</span>(contrast, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"heatwave - before"</span>, <span class="st">"after - before"</span>),</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>                                <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"During the heatwave"</span>, <span class="st">"After the heatwave"</span>)),</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>              model, estimate, <span class="at">lower =</span> conf.low, <span class="at">upper =</span> conf.high)</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>kelp_effects <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(<span class="fu">period_effects</span>(kelp_fit_od, <span class="st">"Ordered Dirichlet"</span>),</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">period_effects</span>(kelp_fit_zadr, <span class="st">"ZADR"</span>))</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>kelp_effects <span class="sc">|&gt;</span></span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">value =</span> <span class="fu">sprintf</span>(<span class="st">"%.1f [%.1f, %.1f]"</span>, <span class="dv">100</span> <span class="sc">*</span> estimate, <span class="dv">100</span> <span class="sc">*</span> lower, <span class="dv">100</span> <span class="sc">*</span> upper)) <span class="sc">|&gt;</span></span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(category, contrast, model, value) <span class="sc">|&gt;</span></span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> model, <span class="at">values_from =</span> value) <span class="sc">|&gt;</span></span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(contrast, category) <span class="sc">|&gt;</span></span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">"Group"</span>, <span class="st">"Compared with before"</span>, <span class="st">"Ordered Dirichlet"</span>, <span class="st">"ZADR"</span>),</span>
+<span id="cb13-23"><a href="#cb13-23" aria-hidden="true" tabindex="-1"></a>               <span class="at">caption =</span> <span class="st">"Change in expected share, in percentage points: posterior medians and 90% intervals"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<table class="caption-top table">
+<caption>Change in expected share, in percentage points: posterior medians and 90% intervals</caption>
+<colgroup>
+<col style="width: 19%">
+<col style="width: 29%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Group</th>
+<th style="text-align: left;">Compared with before</th>
+<th style="text-align: left;">Ordered Dirichlet</th>
+<th style="text-align: left;">ZADR</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">red_algae</td>
+<td style="text-align: left;">During the heatwave</td>
+<td style="text-align: left;">4.6 [1.5, 7.8]</td>
+<td style="text-align: left;">3.5 [1.1, 5.9]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">brown_algae</td>
+<td style="text-align: left;">During the heatwave</td>
+<td style="text-align: left;">6.9 [4.4, 9.7]</td>
+<td style="text-align: left;">5.0 [3.1, 7.1]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">green_algae</td>
+<td style="text-align: left;">During the heatwave</td>
+<td style="text-align: left;">0.8 [0.2, 2.0]</td>
+<td style="text-align: left;">0.1 [-0.3, 0.6]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">sponges</td>
+<td style="text-align: left;">During the heatwave</td>
+<td style="text-align: left;">-2.0 [-3.7, -1.0]</td>
+<td style="text-align: left;">-1.0 [-1.8, -0.3]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">cnidarians</td>
+<td style="text-align: left;">During the heatwave</td>
+<td style="text-align: left;">-2.7 [-4.2, -1.4]</td>
+<td style="text-align: left;">-1.1 [-2.1, -0.0]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">bryozoans</td>
+<td style="text-align: left;">During the heatwave</td>
+<td style="text-align: left;">0.0 [-1.3, 1.4]</td>
+<td style="text-align: left;">-0.4 [-1.4, 0.6]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">tunicates</td>
+<td style="text-align: left;">During the heatwave</td>
+<td style="text-align: left;">-1.5 [-2.6, -0.8]</td>
+<td style="text-align: left;">-0.8 [-1.4, -0.1]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">other_inverts</td>
+<td style="text-align: left;">During the heatwave</td>
+<td style="text-align: left;">-5.8 [-8.5, -3.8]</td>
+<td style="text-align: left;">-5.3 [-7.3, -3.6]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">red_algae</td>
+<td style="text-align: left;">After the heatwave</td>
+<td style="text-align: left;">-1.8 [-3.8, 0.2]</td>
+<td style="text-align: left;">-1.1 [-2.5, 0.4]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">brown_algae</td>
+<td style="text-align: left;">After the heatwave</td>
+<td style="text-align: left;">1.2 [-0.1, 2.7]</td>
+<td style="text-align: left;">1.0 [-0.1, 2.2]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">green_algae</td>
+<td style="text-align: left;">After the heatwave</td>
+<td style="text-align: left;">0.5 [0.1, 1.3]</td>
+<td style="text-align: left;">0.2 [-0.2, 0.5]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">sponges</td>
+<td style="text-align: left;">After the heatwave</td>
+<td style="text-align: left;">-0.5 [-1.2, -0.1]</td>
+<td style="text-align: left;">-0.2 [-0.7, 0.2]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">cnidarians</td>
+<td style="text-align: left;">After the heatwave</td>
+<td style="text-align: left;">-2.4 [-3.6, -1.4]</td>
+<td style="text-align: left;">-1.7 [-2.5, -1.0]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">bryozoans</td>
+<td style="text-align: left;">After the heatwave</td>
+<td style="text-align: left;">4.8 [3.1, 7.1]</td>
+<td style="text-align: left;">3.1 [2.1, 4.3]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">tunicates</td>
+<td style="text-align: left;">After the heatwave</td>
+<td style="text-align: left;">-0.8 [-1.5, -0.2]</td>
+<td style="text-align: left;">-0.3 [-0.7, 0.2]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">other_inverts</td>
+<td style="text-align: left;">After the heatwave</td>
+<td style="text-align: left;">-1.2 [-2.6, 0.0]</td>
+<td style="text-align: left;">-0.9 [-2.0, 0.1]</td>
+</tr>
+</tbody>
+</table>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(kelp_effects, <span class="fu">aes</span>(<span class="at">x =</span> category, <span class="at">y =</span> <span class="dv">100</span> <span class="sc">*</span> estimate, <span class="at">colour =</span> model)) <span class="sc">+</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> <span class="dv">0</span>, <span class="at">colour =</span> <span class="st">"grey60"</span>) <span class="sc">+</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_pointrange</span>(<span class="fu">aes</span>(<span class="at">ymin =</span> <span class="dv">100</span> <span class="sc">*</span> lower, <span class="at">ymax =</span> <span class="dv">100</span> <span class="sc">*</span> upper),</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>                  <span class="at">position =</span> <span class="fu">position_dodge</span>(<span class="at">width =</span> <span class="fl">0.5</span>), <span class="at">size =</span> <span class="fl">0.2</span>) <span class="sc">+</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span> contrast) <span class="sc">+</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_discrete</span>(<span class="at">limits =</span> rev) <span class="sc">+</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> model_colours) <span class="sc">+</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_flip</span>() <span class="sc">+</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">"Change in expected share (percentage points)"</span>, <span class="at">colour =</span> <span class="cn">NULL</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="compositions-fig-kelp-marginal-plot-1.png" class="img-fluid figure-img"></p>
+<figcaption>Change in each group’s expected share, in percentage points, during and after the heatwave compared with the years before, for a typical reef. Points are posterior medians, bars 90% intervals.</figcaption>
+</figure>
+</div>
+<p>We can see from these effects that two species of algae–brown and red–increased in their percent cover, while other species had less cover due to the heatwave. In particular, the brown algae gained 6.9 percentage points of cover, and the red algae increased by 4.6 points. On the other hand, the cnidarians lost 2.7 points of cover and the sponges lost 2.0 percentage points. It is important to note that these are <em>relative</em> decreases or increases compared to the first category (and thus to all other categories). Suppose the total number of sponges in a given area stayed constant but brown algae increased; the <em>proportion</em> of sponges would still fall. This is the underlying logic of the Dirichlet distribution, which is best used when there are strict limits in which the objects of study must fit.</p>
+<p>While the two models aren’t too different for the marginal effects, it is important to note that the ordered Dirichlet’s produces generally larger marginal effects: exactly 15 of the 16 comparisons are larger than the ZADR’s. The reason for this larger effect magnitude is that in the ordered Dirichlet, the covariate is predicting both whether a category is non-zero <em>and</em> the actual value of the proportion, and both happen to be changing during the heat wave.</p>
+</section>
+<section id="comparing-the-models-on-predictive-performance" class="level3">
+<h3 class="anchored" data-anchor-id="comparing-the-models-on-predictive-performance">Comparing the models on predictive performance</h3>
+<p>Because we don’t know the true data generating process behind the kelp data, we can use the <code>loo</code> function to provide an estimate of well the model predicts the data at hand (and possibly generalize to unseen datasets). The leave-one-out cross-validation (LOO) attempt to estimate how well a model would predict an unseen observation by leaving out one observation at a time. <code>loo()</code> approximates this laborous process from a single model fit by Pareto-smoothed importance sampling (PSIS). In addition, the Pareto <span class="math inline">\(k\)</span> diagnostic can identify outlier rows in the data for which the approximation is unreliable:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>kelp_loo <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="st">`</span><span class="at">Ordered Dirichlet</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">suppressWarnings</span>(<span class="fu">loo</span>(kelp_fit_od)),</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>                 <span class="at">ZADR =</span> <span class="fu">suppressWarnings</span>(<span class="fu">loo</span>(kelp_fit_zadr)))</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>(<span class="at">model =</span> <span class="fu">names</span>(kelp_loo),</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>           <span class="at">elpd_loo =</span> <span class="fu">sapply</span>(kelp_loo, <span class="cf">function</span>(l) l<span class="sc">$</span>estimates[<span class="st">"elpd_loo"</span>, <span class="st">"Estimate"</span>]),</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>           <span class="at">se =</span> <span class="fu">sapply</span>(kelp_loo, <span class="cf">function</span>(l) l<span class="sc">$</span>estimates[<span class="st">"elpd_loo"</span>, <span class="st">"SE"</span>]),</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>           <span class="at">high_pareto_k =</span> <span class="fu">sapply</span>(kelp_loo, <span class="cf">function</span>(l) <span class="fu">length</span>(loo<span class="sc">::</span><span class="fu">pareto_k_ids</span>(l)))) <span class="sc">|&gt;</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">1</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>               <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">""</span>, <span class="st">"ELPD (PSIS-LOO)"</span>, <span class="st">"SE"</span>, <span class="st">"Observations with high k"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">ELPD (PSIS-LOO)</th>
+<th style="text-align: right;">SE</th>
+<th style="text-align: right;">Observations with high k</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Ordered Dirichlet</td>
+<td style="text-align: right;">2511.2</td>
+<td style="text-align: right;">130.6</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">ZADR</td>
+<td style="text-align: right;">2254.8</td>
+<td style="text-align: right;">131.8</td>
+<td style="text-align: right;">13</td>
+</tr>
+</tbody>
+</table>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>kelp_compare <span class="ot">&lt;-</span> <span class="fu">loo_compare</span>(kelp_loo)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>kelp_compare</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;              model elpd_diff se_diff p_worse diag_diff       diag_elpd</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  Ordered Dirichlet       0.0     0.0      NA                          </span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;               ZADR    -256.4    27.4    1.00           13 k_psis &gt; 0.7</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Diagnostic flags present.</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; See ?`loo-glossary` (sections `diag_diff` and `diag_elpd`)</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; or https://mc-stan.org/loo/reference/loo-glossary.html.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The ordered Dirichlet comes out ahead of the ZADR by 256.4 (standard error 27.4), more than 9 standard errors. The approximation is also less reliable for the ZADR: it has 13 transects with a high Pareto <span class="math inline">\(k\)</span>, and the ordered Dirichlet has none.</p>
+</section>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<p>Kubinec, R. (2023). Ordered beta regression: A parsimonious, well-fitting model for continuous data with lower and upper bounds. <em>Political Analysis</em>, 31(4), 519–536. <a href="https://doi.org/10.1017/pan.2022.20" class="uri">https://doi.org/10.1017/pan.2022.20</a>.</p>
+<p>Reed, D. C. and Miller, R. J. (2025). SBC LTER: Reef: Kelp Forest Community Dynamics: Cover of sessile organisms, Uniform Point Contact, version 36. Environmental Data Initiative. <a href="https://doi.org/10.6073/pasta/884d9f994704953a1bab4c900d678377" class="uri">https://doi.org/10.6073/pasta/884d9f994704953a1bab4c900d678377</a>. Licensed under CC BY 4.0.</p>
+<p>Reed, D., Washburn, L., Rassweiler, A., Miller, R., Bell, T. and Harrer, S. (2016). Extreme warming challenges sentinel status of kelp forests as indicators of climate change. <em>Nature Communications</em>, 7, 13757.</p>
+<p>Tsagris, M. and Stewart, C. (2018). A Dirichlet regression model for compositional data with zeros. <em>Lobachevskii Journal of Mathematics</em>, 39(3), 398–412. <a href="https://doi.org/10.1134/S1995080218030198" class="uri">https://doi.org/10.1134/S1995080218030198</a></p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

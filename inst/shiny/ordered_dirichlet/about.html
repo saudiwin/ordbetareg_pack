@@ -1,0 +1,55 @@
+<div style="max-width: 46rem;">
+
+<h5>The model</h5>
+<p>A composition \(y = (y_1, \dots, y_K)\) is a set of shares that add up to one,
+some of which can be exactly zero. The ordered Dirichlet generates it in two
+steps.</p>
+<ol>
+<li><p><b>Which categories are present.</b> Each category has a utility
+\(z_k = \theta_k + \epsilon_k\), where the \(\epsilon_k\) are independent
+standard Gumbel errors and \(\theta_1 = 0\). Category \(k\) is present when
+\[ z_k - \max_{j \neq k} z_j \ge -c_k, \]
+that is, when it trails the largest of the other utilities by less than its
+threshold \(c_k\). The model conditions on at least one category being
+present.</p></li>
+<li><p><b>How the categories present share the total.</b> The shares of the
+categories present, \(A\), are Dirichlet with concentration \(\phi\,\mu^A\),
+where \(\mu^A_k = e^{\theta_k} / \sum_{j \in A} e^{\theta_j}\) is the softmax
+over the categories present.</p></li>
+</ol>
+
+<h5>Why Gumbel errors</h5>
+<ul>
+<li><p>The difference of two independent standard Gumbel errors is standard
+logistic, and the largest of several Gumbel utilities is again Gumbel, located at
+the log-sum-exp of their \(\theta\)s. So the chance that category \(k\) has the
+largest utility is the softmax,
+\(\pi_k = e^{\theta_k} / \sum_j e^{\theta_j}\): the multinomial logit.</p></li>
+<li><p>For the same reason \(z_k - \max_{j \neq k} z_j\) is a logistic latent
+variable, located at \(\operatorname{logit} \pi_k\). Being present is a binary
+logit on it with cutpoint \(-c_k\):
+\[ \Pr(k \text{ present}) = \operatorname{logit}^{-1}(\operatorname{logit} \pi_k + c_k), \]
+before conditioning on at least one category being present.</p></li>
+<li><p>With two categories, \(z_2 - z_1 = \theta_2 + (\epsilon_2 - \epsilon_1)\)
+is a single logistic latent variable with two cutpoints, \(k_1 = -c_2\) and
+\(k_2 = c_1\), and the share between them is beta: the ordered beta.</p></li>
+</ul>
+
+<h5>What the tabs show</h5>
+<ul>
+<li><b>Shares</b>: each category's share is a mixture of a point mass at 0
+(absent), a point mass at 1 (the only category present), and a beta density for
+each pattern in which it is present with others.</li>
+<li><b>Patterns</b>: the exact probability of each set of categories being
+present, against independent presence with the same chances.</li>
+<li><b>Latent utilities</b>: the Gumbel utilities and each category's logistic
+latent variable with its threshold.</li>
+<li><b>Draws</b>: compositions simulated from the model.</li>
+</ul>
+
+<p class="small text-muted">The probabilities are computed by the same code
+that fits <code>ordbetareg(family = "ordered_dirichlet")</code>. The package
+allows up to 10 categories; this app goes up to 8, the number of colors in its
+palette.</p>
+
+</div>

@@ -1,11 +1,14 @@
-# Ordered Beta Regression
+# Overview
 
-
-This website contains information about the R package `ordbetareg` and
+This website contains information about the R package `ordbetareg`, which includes ordered beta and ordered Dirichlet regression, and
 general information about other implementations of the ordered beta
 regression model in other statistical packages. If you just want to get
-started with the R package `ordbetareg`, see the
-[vignette](https://saudiwin.github.io/ordbetareg_pack/vignettes/package_introduction.html). The package website has further details on [other implementations of the model in other statistical software packages](https://saudiwin.github.io/ordbetareg_pack/).
+started with ordered beta regression, see the
+[associated vignette](https://saudiwin.github.io/ordbetareg_pack/vignettes/package_introduction.html), and to get started with the ordered Dirichlet model and the zero-augmented Dirichlet regression (ZADR) model, see the [associated vignette](https://saudiwin.github.io/ordbetareg_pack/vignettes/compositions.html). The package website has further details on [other implementations of the model in other statistical software packages](https://saudiwin.github.io/ordbetareg_pack/).
+
+# Ordered Beta Regression
+
+**NB: Please note that the use of ordered beta regression in this package is deprecated as the model can now be estimated directly in the R package [brms](https://CRAN.R-project.org/package=brms) as `family='ordbeta'`. This code will be maintained for the purposes of backward compatibility and offering helper functions for diagnosing issues and visualizing ordered beta regression models, such as the `pp_check_ordbeta()` function. For other ways of estimating `ordbetareg`, including other statistical software packages like Python or Julia, see the [package website](https://saudiwin.github.io/ordbetareg_pack/).**
 
 ## About the Model
 

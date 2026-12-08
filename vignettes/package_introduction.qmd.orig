@@ -10,6 +10,11 @@ vignette: >
   %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 toc: true
+# the quarto::html vignette engine sets minimal: true, which leaves out
+# MathJax unless it is asked for
+format:
+  html:
+    html-math-method: mathjax
 ---
 
 ```{r setup, include = FALSE}
