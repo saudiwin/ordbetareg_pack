@@ -88,6 +88,10 @@
   show the resulting distribution of each share, the probability of each
   pattern of zeros, the latent utilities and simulated compositions. It needs
   the `shiny` and `bslib` packages.
+- `dorderedDir()`, `porderedDir()`, `qorderedDir()` and `rorderedDir()`: the
+  density, the distribution and quantile functions of each share, and random
+  generation for the ordered Dirichlet distribution. With two categories they
+  agree with the ordered beta functions.
 - `pordbeta()` and `qordbeta()`: the distribution and quantile functions of
   the ordered beta distribution (#33). The help pages of all four
   distribution functions now give the formulas.

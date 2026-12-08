@@ -6,44 +6,13 @@ output:
   rmarkdown::html_vignette:
   toc: true
 vignette: >
-  %\VignetteIndexEntry{Vignette's Title}
+  %\VignetteIndexEntry{Introduction to ordbetareg}
   %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 toc: true
 ---
 
-```{r setup, include = FALSE}
 
-library(ordbetareg)
-library(dplyr)
-library(ggplot2)
-library(haven)
-library(brms)
-library(tidyr)
-library(stringr)
-library(Hmisc)
-library(modelsummary)
-library(marginaleffects)
-
-
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>",
-  warn=FALSE
-)
-
-knitr::opts_chunk$set(
-  fig.align="center",
-  fig.width=7,
-  fig.height=3
-)
-options(rmarkdown.html_vignette.check_title = FALSE)
-
-options(modelsummary_factory_default = "gt")
-
-set.seed(628871)
-
-```
 
 # Overview
 
@@ -73,13 +42,14 @@ This notebook contains instructions for running the ordered beta regression mode
 
 ## Citation
 
-The reproducible Quarto file this vignette is compiled from can be accessed from [the package Github site](https://github.com/saudiwin/ordbetareg_pack/blob/master/vignettes/package_introduction.qmd).
+The reproducible Quarto file this vignette is compiled from can be accessed from [the package Github site](https://github.com/saudiwin/ordbetareg_pack/blob/master/vignettes/package_introduction.qmd.orig).
 
 If you use the model in a paper, please cite it as:
 
 Kubinec, Robert. 2023. “Ordered Beta Regression: A Parsimonious, Well-Fitting Model for Continuous Data with Lower and Upper Bounds.” *Political Analysis* 31(4): 519–36. doi: 10.1017/pan.2022.20.
 
-```{r runmod}
+
+``` r
 
 # whether to run models from scratch
 run_model <- F
@@ -106,7 +76,8 @@ This syntax is different from that used in the `ordbetareg` package, and is most
 
 In this vignette I use an empirical application from data from a Pew Forum survey built into the package to show how the package works. It is also possible to generate simulated ordered beta data using the `rordbeta` function, as I do later in this guide (the density, distribution and quantile functions are `dordbeta`, `pordbeta` and `qordbeta`). The following plot shows a histogram of respondents' views towards college professors based on a bounded 0 to 100 scale:
 
-```{r load_data}
+
+``` r
 
 data("pew")
 
@@ -120,12 +91,14 @@ pew %>%
   ylab("") +
   xlab("") +
   labs(caption=paste0("Figure shows the distribution of ",sum(!is.na(pew$therm))," non-missing survey responses."))
-
 ```
+
+<img src="package_introduction-fig-load_data-1.png" alt="" style="display: block; margin: auto;" />
 
 The distributions of feelings towards college professors contains both degenerate (0 and 100) and continuous responses between 0 and 100. To model it, the outcome needs to be re-scaled to lie strictly between 0 and 1. However, it is not necessary to do that ahead of time as the `ordbetareg` package will do that re-normalization internally. I also do some other data processing tasks:
 
-```{r munge_data}
+
+``` r
 
 model_data <- select(pew,therm,age="F_AGECAT_FINAL",
                         sex="F_SEX_FINAL",
@@ -147,7 +120,7 @@ model_data <- select(pew,therm,age="F_AGECAT_FINAL",
 
 ```
 
-The completed dataset has `r nrow(model_data)` observations.
+The completed dataset has 2538 observations.
 
 # Run In `ordbetareg`
 
@@ -165,7 +138,8 @@ You can also make use of `brms` missing data imputation abilities if you pass a 
 
 To demonstrate some of the power of using `brms` as a regression engine, I will model education and income as ordinal predictors by using the `mo()` function in the formula definition. By doing so, we can get a single effect for education and income instead of having to use dummies for separate education/income categories. As a result, I can include an interaction between the two variables to see if wealthier more educated people have better views towards college professors than poorer better educated people. Finally, I include varying (random) census region intercepts.
 
-```{r run_ordbetareg}
+
+``` r
 
 if(run_model) {
   
@@ -208,7 +182,8 @@ Setting manual/more specific priors are beyond the scope of the vignette, but I 
 
 We can visualize the model cutpoints by showing them relative to the empirical distribution. To do so, we have to transform the cutpoints using the inverse logit function in R (`plogis`) to get back values in the scale of the response, and I have to exponentiate and add the first cutpoint to get the correct value for the second cutpoint. The plot shows essentially how spread-out the cutpoints are relative to the data, though it should be noted that the analogy is inexact--it is not the case that observations above or below the cutpoints are considered to be discrete or continuous. Rather, as distance from the cutpoints increases, the probability of a discrete or continuous response increases. Cutpoints that are far apart indicate a data distribution that shows substantial differences between continuous and discrete observations.
 
-```{r plot_cut}
+
+``` r
 
 all_draws <- prepare_predictions(ord_fit_mean)
 
@@ -227,9 +202,9 @@ pew %>%
   ylab("") +
   xlab("") +
   labs(caption=paste0("Figure shows the distribution of ",sum(!is.na(pew$therm))," non-missing survey responses."))
-
-
 ```
+
+<img src="package_introduction-fig-plot_cut-1.png" alt="" style="display: block; margin: auto;" />
 
 The plot shows that the model sees significant heterogeneity between the discrete responses at the bounds and the continuous responses in the plot.
 
@@ -239,7 +214,8 @@ The best way to visualize model fit is to plot the full predictive distribution 
 
 The discrete plot, which is a bar graph, shows that the posterior distribution captures the number of different types of responses (discrete or continuous) in the data. This is expected for almost any model, because the two cutpoints are free parameters that can match the shares of 0s and 1s, so the calibration checks in the next section are a more robust measure of fit. For the continuous plot, shown as a density plot with one line per posterior draw, the model can't capture all of the modality in the distribution -- there are effectively four separate modes -- but it is reasonably accurate over the middle responses and the responses near the bounds.
 
-```{r post_predict,message=F}
+
+``` r
 
 # new theme option will add in new ggplot2 themes or themes
 # from other packages
@@ -250,9 +226,15 @@ plots <- pp_check_ordbeta(ord_fit_mean,
                           new_theme=ggthemes::theme_economist())
 
 plots$discrete
-plots$continuous
-
 ```
+
+<img src="package_introduction-fig-post_predict-1.png" alt="" style="display: block; margin: auto;" />
+
+``` r
+plots$continuous
+```
+
+<img src="package_introduction-fig-post_predict-2.png" alt="" style="display: block; margin: auto;" />
 
 The `pp_check_ordbeta` function can also show each posterior draw one at a time in an animated plot if the `animate` option is set to TRUE. This option requires the installation of the additional packages `gganimate` and `transformr`.
 
@@ -262,15 +244,31 @@ Three further checks, following the recommendations of [Säilynoja et al. (2025)
 
 `ppc_ordbeta_calibration` checks whether the predicted probabilities of the two discrete events, $P(y > 0)$ and $P(y = 1)$, are calibrated: a calibrated model follows the dashed diagonal, and the shaded band shows the variation expected if the model were true. `ppc_ordbeta_pav_residuals` plots the same miscalibration against a covariate, which shows where along that covariate the model goes wrong. `ppc_ordbeta_pit_ecdf` checks the whole outcome, discrete and continuous values together, by testing whether the probability integral transform of each observation is uniform.
 
-```{r calibration, message=F, eval=requireNamespace("bayesplot", quietly=TRUE) && utils::packageVersion("bayesplot") >= "1.16.0"}
+
+``` r
 
 ppc_ordbeta_calibration(ord_fit_mean, loo=TRUE, seed=1)
+#> Warning: The ESS has been capped to avoid unstable estimates.
+#> Warning: The ESS has been capped to avoid unstable estimates.
+```
+
+<img src="package_introduction-fig-calibration-1.png" alt="" style="display: block; margin: auto;" />
+
+``` r
 
 ppc_ordbeta_pav_residuals(ord_fit_mean, "income", seed=1)
+```
+
+<img src="package_introduction-fig-calibration-2.png" alt="" style="display: block; margin: auto;" />
+
+``` r
 
 ppc_ordbeta_pit_ecdf(ord_fit_mean, loo=TRUE, seed=1)
-
+#> Warning: The ESS has been capped to avoid unstable estimates.
+#> Warning: The ESS has been capped to avoid unstable estimates.
 ```
+
+<img src="package_introduction-fig-calibration-3.png" alt="" style="display: block; margin: auto;" />
 
 The PIT check rejects uniformity for this model. The cause is heaping in the continuous part of the outcome: many respondents chose exactly 50, which a beta distribution cannot represent (the same spike is visible in the continuous posterior predictive plot above).
 
@@ -278,17 +276,24 @@ The PIT check rejects uniformity for this model. The cause is heaping in the con
 
 It is also possible to obtain the predicted probabilities of the different parts of the outcome as probabilities using the `posterior_epred_ordbeta` function, which has an argument `component` that allows for predictions of the probability of the `"bottom"`, `"continuous"`, and `"top"` parts of the bounded response:
 
-```{r posterior_epred_ordbeta}
+
+``` r
 
 # average probability of a respondent choosing either 0 or 100
 # i.e., the top and bottom components of the scale
 
 posterior_epred_ordbeta(ord_fit_mean,component = "top") %>% 
   hist
+```
+
+<img src="package_introduction-fig-posterior_epred_ordbeta-1.png" alt="" style="display: block; margin: auto;" />
+
+``` r
 posterior_epred_ordbeta(ord_fit_mean,component = "bottom") %>% 
   hist
-
 ```
+
+<img src="package_introduction-fig-posterior_epred_ordbeta-2.png" alt="" style="display: block; margin: auto;" />
 
 
 ## Heiss-Kurz Plot
@@ -297,13 +302,16 @@ posterior_epred_ordbeta(ord_fit_mean,component = "bottom") %>%
 
 Below is a Heiss plot for our example regression model by showing the predicted components of the outcome for each value of `education`:
 
-```{r plot_hk}
+
+``` r
 
 # turn off caption as it doesn't fit well in vignette mode
 
 plot_hk(ord_fit_mean, grouping_fac="education", ndraws = 100,
            plot_caption = "")
 ```
+
+<img src="package_introduction-fig-plot_hk-1.png" alt="" style="display: block; margin: auto;" />
 
 As can be seen, the plot allows for intuitive comparisons of the predicted values at the bounds of the scale across levels of a discrete predictor.
 
@@ -313,7 +321,8 @@ For many analyses, coefficient tables are quite valuable for reporting model res
 
 We can see the raw coefficients from the model in table form using the `modelsummary` package, which has support for `brms` models. We'll specify only confidence intervals as other frequentist statistics have no Bayesian analogue (i.e. p-values). We'll also specify only the main effects of the ordinal predictors, and give them more informative names.
 
-```{r coef_plot}
+
+``` r
 
 library(modelsummary)
 
@@ -323,10 +332,495 @@ modelsummary(ord_fit_mean,statistic = "conf.int",
                         "bsp_moeducation"="Education",
                         "bsp_moincome"="Income",
                         "bsp_moeducation:moincome"="EducationXIncome"))
-
 ```
 
-Note that this plot does not show the cut point coefficients or `phi` due to the use of the `coef_map` function. Removing that argument would output all coefficients. `modelsummary` tables have many more options, including output to both html and latex formats. I refer the reader to the [package documentation](https://modelsummary.com/articles/modelsummary.html) for more info.
+
+```{=html}
+<div id="izfmwdrcaa" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#izfmwdrcaa table {
+  font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#izfmwdrcaa thead, #izfmwdrcaa tbody, #izfmwdrcaa tfoot, #izfmwdrcaa tr, #izfmwdrcaa td, #izfmwdrcaa th {
+  border-style: none;
+}
+
+#izfmwdrcaa p {
+  margin: 0;
+  padding: 0;
+}
+
+#izfmwdrcaa .gt_table {
+  display: table;
+  border-collapse: collapse;
+  line-height: normal;
+  margin-left: auto;
+  margin-right: auto;
+  color: #333333;
+  font-size: 16px;
+  font-weight: normal;
+  font-style: normal;
+  background-color: #FFFFFF;
+  width: auto;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #A8A8A8;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #A8A8A8;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+}
+
+#izfmwdrcaa .gt_caption {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+#izfmwdrcaa .gt_title {
+  color: #333333;
+  font-size: 125%;
+  font-weight: initial;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-color: #FFFFFF;
+  border-bottom-width: 0;
+}
+
+#izfmwdrcaa .gt_subtitle {
+  color: #333333;
+  font-size: 85%;
+  font-weight: initial;
+  padding-top: 3px;
+  padding-bottom: 5px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-top-color: #FFFFFF;
+  border-top-width: 0;
+}
+
+#izfmwdrcaa .gt_heading {
+  background-color: #FFFFFF;
+  text-align: center;
+  border-bottom-color: #FFFFFF;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+}
+
+#izfmwdrcaa .gt_bottom_border {
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+
+#izfmwdrcaa .gt_col_headings {
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+}
+
+#izfmwdrcaa .gt_col_heading {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: normal;
+  text-transform: inherit;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: bottom;
+  padding-top: 5px;
+  padding-bottom: 6px;
+  padding-left: 5px;
+  padding-right: 5px;
+  overflow-x: hidden;
+}
+
+#izfmwdrcaa .gt_column_spanner_outer {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: normal;
+  text-transform: inherit;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+#izfmwdrcaa .gt_column_spanner_outer:first-child {
+  padding-left: 0;
+}
+
+#izfmwdrcaa .gt_column_spanner_outer:last-child {
+  padding-right: 0;
+}
+
+#izfmwdrcaa .gt_column_spanner {
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  vertical-align: bottom;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  overflow-x: hidden;
+  display: inline-block;
+  width: 100%;
+}
+
+#izfmwdrcaa .gt_spanner_row {
+  border-bottom-style: hidden;
+}
+
+#izfmwdrcaa .gt_group_heading {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: middle;
+  text-align: left;
+}
+
+#izfmwdrcaa .gt_empty_group_heading {
+  padding: 0.5px;
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  vertical-align: middle;
+}
+
+#izfmwdrcaa .gt_from_md > :first-child {
+  margin-top: 0;
+}
+
+#izfmwdrcaa .gt_from_md > :last-child {
+  margin-bottom: 0;
+}
+
+#izfmwdrcaa .gt_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  margin: 10px;
+  border-top-style: solid;
+  border-top-width: 1px;
+  border-top-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: middle;
+  overflow-x: hidden;
+}
+
+#izfmwdrcaa .gt_stub {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-right-style: solid;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+#izfmwdrcaa .gt_stub_row_group {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-right-style: solid;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  padding-left: 5px;
+  padding-right: 5px;
+  vertical-align: top;
+}
+
+#izfmwdrcaa .gt_row_group_first td {
+  border-top-width: 2px;
+}
+
+#izfmwdrcaa .gt_row_group_first th {
+  border-top-width: 2px;
+}
+
+#izfmwdrcaa .gt_summary_row {
+  color: #333333;
+  background-color: #FFFFFF;
+  text-transform: inherit;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+#izfmwdrcaa .gt_first_summary_row {
+  border-top-style: solid;
+  border-top-color: #D3D3D3;
+}
+
+#izfmwdrcaa .gt_first_summary_row.thick {
+  border-top-width: 2px;
+}
+
+#izfmwdrcaa .gt_last_summary_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+
+#izfmwdrcaa .gt_grand_summary_row {
+  color: #333333;
+  background-color: #FFFFFF;
+  text-transform: inherit;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+#izfmwdrcaa .gt_first_grand_summary_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-top-style: double;
+  border-top-width: 6px;
+  border-top-color: #D3D3D3;
+}
+
+#izfmwdrcaa .gt_last_grand_summary_row_top {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-style: double;
+  border-bottom-width: 6px;
+  border-bottom-color: #D3D3D3;
+}
+
+#izfmwdrcaa .gt_striped {
+  background-color: rgba(128, 128, 128, 0.05);
+}
+
+#izfmwdrcaa .gt_table_body {
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+
+#izfmwdrcaa .gt_footnotes {
+  color: #333333;
+  background-color: #FFFFFF;
+  border-bottom-style: none;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+}
+
+#izfmwdrcaa .gt_footnote {
+  margin: 0px;
+  font-size: 90%;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+#izfmwdrcaa .gt_sourcenotes {
+  color: #333333;
+  background-color: #FFFFFF;
+  border-bottom-style: none;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+}
+
+#izfmwdrcaa .gt_sourcenote {
+  font-size: 90%;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+#izfmwdrcaa .gt_left {
+  text-align: left;
+}
+
+#izfmwdrcaa .gt_center {
+  text-align: center;
+}
+
+#izfmwdrcaa .gt_right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#izfmwdrcaa .gt_font_normal {
+  font-weight: normal;
+}
+
+#izfmwdrcaa .gt_font_bold {
+  font-weight: bold;
+}
+
+#izfmwdrcaa .gt_font_italic {
+  font-style: italic;
+}
+
+#izfmwdrcaa .gt_super {
+  font-size: 65%;
+}
+
+#izfmwdrcaa .gt_footnote_marks {
+  font-size: 75%;
+  vertical-align: 0.4em;
+  position: initial;
+}
+
+#izfmwdrcaa .gt_asterisk {
+  font-size: 100%;
+  vertical-align: 0;
+}
+
+#izfmwdrcaa .gt_indent_1 {
+  text-indent: 5px;
+}
+
+#izfmwdrcaa .gt_indent_2 {
+  text-indent: 10px;
+}
+
+#izfmwdrcaa .gt_indent_3 {
+  text-indent: 15px;
+}
+
+#izfmwdrcaa .gt_indent_4 {
+  text-indent: 20px;
+}
+
+#izfmwdrcaa .gt_indent_5 {
+  text-indent: 25px;
+}
+
+#izfmwdrcaa .katex-display {
+  display: inline-flex !important;
+  margin-bottom: 0.75em !important;
+}
+
+#izfmwdrcaa div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+  height: 0px !important;
+}
+</style>
+<table class="gt_table" data-quarto-disable-processing="false" data-quarto-bootstrap="false">
+  <thead>
+    <tr class="gt_col_headings">
+      <th class="gt_col_heading gt_columns_bottom_border gt_left" rowspan="1" colspan="1" scope="col" id="a-"> </th>
+      <th class="gt_col_heading gt_columns_bottom_border gt_center" rowspan="1" colspan="1" scope="col" id="a(1)">(1)</th>
+    </tr>
+  </thead>
+  <tbody class="gt_table_body">
+    <tr><td headers=" " class="gt_row gt_left">Intercept</td>
+<td headers="(1)" class="gt_row gt_center">0.155</td></tr>
+    <tr><td headers=" " class="gt_row gt_left"></td>
+<td headers="(1)" class="gt_row gt_center">[0.002, 0.258]</td></tr>
+    <tr><td headers=" " class="gt_row gt_left">Education</td>
+<td headers="(1)" class="gt_row gt_center">0.127</td></tr>
+    <tr><td headers=" " class="gt_row gt_left"></td>
+<td headers="(1)" class="gt_row gt_center">[0.078, 0.176]</td></tr>
+    <tr><td headers=" " class="gt_row gt_left">Income</td>
+<td headers="(1)" class="gt_row gt_center">-0.048</td></tr>
+    <tr><td headers=" " class="gt_row gt_left"></td>
+<td headers="(1)" class="gt_row gt_center">[-0.073, -0.003]</td></tr>
+    <tr><td headers=" " class="gt_row gt_left">EducationXIncome</td>
+<td headers="(1)" class="gt_row gt_center">0.004</td></tr>
+    <tr><td headers=" " class="gt_row gt_left" style="border-bottom-width: 1px; border-bottom-style: solid; border-bottom-color: #000000;"></td>
+<td headers="(1)" class="gt_row gt_center" style="border-bottom-width: 1px; border-bottom-style: solid; border-bottom-color: #000000;">[-0.009, 0.012]</td></tr>
+    <tr><td headers=" " class="gt_row gt_left">Num.Obs.</td>
+<td headers="(1)" class="gt_row gt_center">2431</td></tr>
+    <tr><td headers=" " class="gt_row gt_left">RMSE</td>
+<td headers="(1)" class="gt_row gt_center">0.29</td></tr>
+  </tbody>
+  
+</table>
+</div>
+```
+
+
+Note that this plot does not show the cut point coefficients or `phi` due to the use of the `coef_map` function. Removing that argument would output all coefficients. `modelsummary` tables have many more options, including output to both html and latex formats. I refer the reader to the [package documentation](https://modelsummary.com/vignettes/modelsummary.html) for more info.
 
 As I mentioned earlier, you can interpret sign and significance from the raw coefficients, but substantively, you need marginal effects (see below).
 
@@ -336,7 +830,8 @@ There is a related package, `marginaleffects`, that allows us to convert these c
 
 Because we have two variables in our model that are both ordinal in nature, `marginaleffects` will produce an estimate of the marginal effect of each value of each ordinal predictor. I use the `avg_slopes` function to convert the `ordbetareg` model to a data frame of marginal/conditional effects in the scale of the outcome that can be easily printed:
 
-```{r marg_effect}
+
+``` r
 
 avg_slopes(ord_fit_mean, variables="education") %>%
   select(Variable="term",
@@ -348,6 +843,20 @@ avg_slopes(ord_fit_mean, variables="education") %>%
                format.args=list(digits=2),
                align=c('llccc'))
 ```
+
+
+
+Table: Marginal Effect of Education on Professor Thermometer
+
+|Variable  |Level                                                  | 5% Quantile | Posterior Mean | 95% Quantile |
+|:---------|:------------------------------------------------------|:-----------:|:--------------:|:------------:|
+|education |Associate’s degree - Less than high school             |   0.0186    |     0.070      |    0.123     |
+|education |College graduate/some postgrad - Less than high school |   0.0759    |     0.127      |    0.173     |
+|education |High school graduate - Less than high school           |   -0.0023   |     0.012      |    0.050     |
+|education |Postgraduate - Less than high school                   |   0.1522    |     0.198      |    0.233     |
+|education |Some college, no degree - Less than high school        |   0.0046    |     0.043      |    0.083     |
+
+
 
 We can see that we have separate marginal effects for each level of education due to modeling it as an ordinal predictor. At present the `avg_slopes()` function cannot calculate a single effect, though that is possible manually. As we can see with the raw coefficient in the table above, the marginal effects are all positive, though the magnitude varies across different levels of education.
 
@@ -361,7 +870,8 @@ In the code below I use the `rordbeta` function to simulate some ordered beta re
 
 Due to CRAN package size restrictions, this code is not run.
 
-```{r mult_impute,eval=run_model}
+
+``` r
 
 # simplify things by using one covariate within the [0,1] interval
 
@@ -400,7 +910,8 @@ modelsummary(fit_imputed,statistic = 'conf.int',metrics="all")
 
 In the following code, I show how to model a Gaussian/Normally-distributed variable and an ordered beta regression model together. This is useful when examining the role of a mediator, which we will simulate here as a Normally-distributed variable `Z`. In order to specify a different distribution than ordered beta, the `family` parameter must be specified in the `bf` formula function. Otherwise the function assumes that the distribution is ordered beta.
 
-```{r mult_variate}
+
+``` r
 
 # generate a new Gaussian/Normal outcome with same predictor X and mediator
 # Z (the seed makes these the data that the saved fit_multivariate used)
@@ -437,19 +948,544 @@ if(run_model) {
 # need to calculate each sub-model's marginal effects separately
 
 knitr::kable(avg_slopes(fit_multivariate,resp="outcome"))
+```
+
+
+
+|term |contrast |   estimate|   conf.low| conf.high|
+|:----|:--------|----------:|----------:|---------:|
+|X    |dY/dX    | -0.0461446| -0.1956953| 0.1329718|
+
+
+
+``` r
 knitr::kable(avg_slopes(fit_multivariate, resp="Z"))
+```
+
+
+
+|term |contrast | estimate| conf.low| conf.high|
+|:----|:--------|--------:|--------:|---------:|
+|X    |dY/dX    | 3.047297| 2.526678|  3.744667|
+
+
+
+``` r
 
 suppressWarnings(modelsummary(fit_multivariate,statistic = "conf.int",
              metrics="none"))
-
 ```
+
+
+```{=html}
+<div id="kxawydbnlx" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#kxawydbnlx table {
+  font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#kxawydbnlx thead, #kxawydbnlx tbody, #kxawydbnlx tfoot, #kxawydbnlx tr, #kxawydbnlx td, #kxawydbnlx th {
+  border-style: none;
+}
+
+#kxawydbnlx p {
+  margin: 0;
+  padding: 0;
+}
+
+#kxawydbnlx .gt_table {
+  display: table;
+  border-collapse: collapse;
+  line-height: normal;
+  margin-left: auto;
+  margin-right: auto;
+  color: #333333;
+  font-size: 16px;
+  font-weight: normal;
+  font-style: normal;
+  background-color: #FFFFFF;
+  width: auto;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #A8A8A8;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #A8A8A8;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+}
+
+#kxawydbnlx .gt_caption {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+#kxawydbnlx .gt_title {
+  color: #333333;
+  font-size: 125%;
+  font-weight: initial;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-color: #FFFFFF;
+  border-bottom-width: 0;
+}
+
+#kxawydbnlx .gt_subtitle {
+  color: #333333;
+  font-size: 85%;
+  font-weight: initial;
+  padding-top: 3px;
+  padding-bottom: 5px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-top-color: #FFFFFF;
+  border-top-width: 0;
+}
+
+#kxawydbnlx .gt_heading {
+  background-color: #FFFFFF;
+  text-align: center;
+  border-bottom-color: #FFFFFF;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+}
+
+#kxawydbnlx .gt_bottom_border {
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+
+#kxawydbnlx .gt_col_headings {
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+}
+
+#kxawydbnlx .gt_col_heading {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: normal;
+  text-transform: inherit;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: bottom;
+  padding-top: 5px;
+  padding-bottom: 6px;
+  padding-left: 5px;
+  padding-right: 5px;
+  overflow-x: hidden;
+}
+
+#kxawydbnlx .gt_column_spanner_outer {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: normal;
+  text-transform: inherit;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+#kxawydbnlx .gt_column_spanner_outer:first-child {
+  padding-left: 0;
+}
+
+#kxawydbnlx .gt_column_spanner_outer:last-child {
+  padding-right: 0;
+}
+
+#kxawydbnlx .gt_column_spanner {
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  vertical-align: bottom;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  overflow-x: hidden;
+  display: inline-block;
+  width: 100%;
+}
+
+#kxawydbnlx .gt_spanner_row {
+  border-bottom-style: hidden;
+}
+
+#kxawydbnlx .gt_group_heading {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: middle;
+  text-align: left;
+}
+
+#kxawydbnlx .gt_empty_group_heading {
+  padding: 0.5px;
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  vertical-align: middle;
+}
+
+#kxawydbnlx .gt_from_md > :first-child {
+  margin-top: 0;
+}
+
+#kxawydbnlx .gt_from_md > :last-child {
+  margin-bottom: 0;
+}
+
+#kxawydbnlx .gt_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  margin: 10px;
+  border-top-style: solid;
+  border-top-width: 1px;
+  border-top-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: middle;
+  overflow-x: hidden;
+}
+
+#kxawydbnlx .gt_stub {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-right-style: solid;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+#kxawydbnlx .gt_stub_row_group {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-right-style: solid;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  padding-left: 5px;
+  padding-right: 5px;
+  vertical-align: top;
+}
+
+#kxawydbnlx .gt_row_group_first td {
+  border-top-width: 2px;
+}
+
+#kxawydbnlx .gt_row_group_first th {
+  border-top-width: 2px;
+}
+
+#kxawydbnlx .gt_summary_row {
+  color: #333333;
+  background-color: #FFFFFF;
+  text-transform: inherit;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+#kxawydbnlx .gt_first_summary_row {
+  border-top-style: solid;
+  border-top-color: #D3D3D3;
+}
+
+#kxawydbnlx .gt_first_summary_row.thick {
+  border-top-width: 2px;
+}
+
+#kxawydbnlx .gt_last_summary_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+
+#kxawydbnlx .gt_grand_summary_row {
+  color: #333333;
+  background-color: #FFFFFF;
+  text-transform: inherit;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+#kxawydbnlx .gt_first_grand_summary_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-top-style: double;
+  border-top-width: 6px;
+  border-top-color: #D3D3D3;
+}
+
+#kxawydbnlx .gt_last_grand_summary_row_top {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-style: double;
+  border-bottom-width: 6px;
+  border-bottom-color: #D3D3D3;
+}
+
+#kxawydbnlx .gt_striped {
+  background-color: rgba(128, 128, 128, 0.05);
+}
+
+#kxawydbnlx .gt_table_body {
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+
+#kxawydbnlx .gt_footnotes {
+  color: #333333;
+  background-color: #FFFFFF;
+  border-bottom-style: none;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+}
+
+#kxawydbnlx .gt_footnote {
+  margin: 0px;
+  font-size: 90%;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+#kxawydbnlx .gt_sourcenotes {
+  color: #333333;
+  background-color: #FFFFFF;
+  border-bottom-style: none;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+}
+
+#kxawydbnlx .gt_sourcenote {
+  font-size: 90%;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+#kxawydbnlx .gt_left {
+  text-align: left;
+}
+
+#kxawydbnlx .gt_center {
+  text-align: center;
+}
+
+#kxawydbnlx .gt_right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#kxawydbnlx .gt_font_normal {
+  font-weight: normal;
+}
+
+#kxawydbnlx .gt_font_bold {
+  font-weight: bold;
+}
+
+#kxawydbnlx .gt_font_italic {
+  font-style: italic;
+}
+
+#kxawydbnlx .gt_super {
+  font-size: 65%;
+}
+
+#kxawydbnlx .gt_footnote_marks {
+  font-size: 75%;
+  vertical-align: 0.4em;
+  position: initial;
+}
+
+#kxawydbnlx .gt_asterisk {
+  font-size: 100%;
+  vertical-align: 0;
+}
+
+#kxawydbnlx .gt_indent_1 {
+  text-indent: 5px;
+}
+
+#kxawydbnlx .gt_indent_2 {
+  text-indent: 10px;
+}
+
+#kxawydbnlx .gt_indent_3 {
+  text-indent: 15px;
+}
+
+#kxawydbnlx .gt_indent_4 {
+  text-indent: 20px;
+}
+
+#kxawydbnlx .gt_indent_5 {
+  text-indent: 25px;
+}
+
+#kxawydbnlx .katex-display {
+  display: inline-flex !important;
+  margin-bottom: 0.75em !important;
+}
+
+#kxawydbnlx div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+  height: 0px !important;
+}
+</style>
+<table class="gt_table" data-quarto-disable-processing="false" data-quarto-bootstrap="false">
+  <thead>
+    <tr class="gt_col_headings">
+      <th class="gt_col_heading gt_columns_bottom_border gt_left" rowspan="1" colspan="1" scope="col" id="a-"> </th>
+      <th class="gt_col_heading gt_columns_bottom_border gt_center" rowspan="1" colspan="1" scope="col" id="a(1)">(1)</th>
+    </tr>
+  </thead>
+  <tbody class="gt_table_body">
+    <tr><td headers=" " class="gt_row gt_left">b_Z_Intercept</td>
+<td headers="(1)" class="gt_row gt_center">0.178</td></tr>
+    <tr><td headers=" " class="gt_row gt_left"></td>
+<td headers="(1)" class="gt_row gt_center">[-0.237, 0.511]</td></tr>
+    <tr><td headers=" " class="gt_row gt_left">b_Z_X</td>
+<td headers="(1)" class="gt_row gt_center">3.047</td></tr>
+    <tr><td headers=" " class="gt_row gt_left"></td>
+<td headers="(1)" class="gt_row gt_center">[2.527, 3.745]</td></tr>
+    <tr><td headers=" " class="gt_row gt_left">sigma_Z</td>
+<td headers="(1)" class="gt_row gt_center">1.019</td></tr>
+    <tr><td headers=" " class="gt_row gt_left"></td>
+<td headers="(1)" class="gt_row gt_center">[0.912, 1.225]</td></tr>
+    <tr><td headers=" " class="gt_row gt_left">b_outcome_Intercept</td>
+<td headers="(1)" class="gt_row gt_center">0.500</td></tr>
+    <tr><td headers=" " class="gt_row gt_left"></td>
+<td headers="(1)" class="gt_row gt_center">[-0.289, 1.186]</td></tr>
+    <tr><td headers=" " class="gt_row gt_left">b_outcome_X</td>
+<td headers="(1)" class="gt_row gt_center">-0.476</td></tr>
+    <tr><td headers=" " class="gt_row gt_left"></td>
+<td headers="(1)" class="gt_row gt_center">[-2.181, 1.190]</td></tr>
+    <tr><td headers=" " class="gt_row gt_left">b_outcome_Z</td>
+<td headers="(1)" class="gt_row gt_center">1.441</td></tr>
+    <tr><td headers=" " class="gt_row gt_left"></td>
+<td headers="(1)" class="gt_row gt_center">[0.951, 1.887]</td></tr>
+  </tbody>
+  
+</table>
+</div>
+```
+
 
 To estimate the indirect effect of `X` on `outcome` that is mediated by `Z`, we can use the package `bayestestR`:
 
-```{r mediation}
+
+``` r
 
 bayestestR::mediation(fit_multivariate)
-
+#> # Causal Mediation Analysis for Stan Model
+#> 
+#>   Treatment: X
+#>   Mediator : Z
+#>   Response : outcome
+#> 
+#> Effect                 | Estimate |         95% ETI
+#> ---------------------------------------------------
+#> Direct Effect (ADE)    |   -0.476 | [-2.181, 1.190]
+#> Indirect Effect (ACME) |    4.256 | [ 2.815, 6.169]
+#> Mediator Effect        |    1.441 | [ 0.951, 1.887]
+#> Total Effect           |    3.799 | [ 2.604, 5.877]
+#> 
+#> Proportion mediated: 112.02% [58.75%, 165.28%]
 ```
 
 Because `X` increases `Z`, and `Z` increases the outcome, most of the effect of `X` on the outcome runs through `Z`. In the simulation, the direct (unmediated) effect of `X` is 0.4 on the logit scale and the indirect effect is 3 × 1.5 = 4.5, and the estimates show the same pattern: the indirect effect is much larger than the direct effect, whose interval includes zero with only 100 observations. As a result, the total effect of `X` on the outcome is larger than the direct effect of `X` without considering mediation.
@@ -466,7 +1502,8 @@ The one change we need to make to fit this model is to add a formula predicting 
 
 Because there is no need to model the mean, I leave the first formula as `therm ~ 1` with the 1 representing only an intercept, not a covariate. I then specify a separate model for `phi` with an interaction between `age` and `sex` to see if these covariates are associated with dispersion.
 
-```{r run_brms_phi}
+
+``` r
 
 if(run_model) {
   
@@ -489,22 +1526,47 @@ if(run_model) {
   
 }
 
-
 ```
 
 We can quickly examine the raw coefficients:
 
-```{r phicoef}
+
+``` r
 
 summary(ord_fit_phi)
-
+#>  Family: ord_beta_reg 
+#>   Links: mu = identity; phi = log 
+#> Formula: therm ~ 1 
+#>          phi ~ age + sex
+#>    Data: model_data (Number of observations: 2535) 
+#>   Draws: 2 chains, each with iter = 200; warmup = 100; thin = 1;
+#>          total post-warmup draws = 200
+#> 
+#> Regression Coefficients:
+#>               Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
+#> Intercept         0.31      0.02     0.26     0.36 1.01      151      186
+#> phi_Intercept     1.00      0.08     0.84     1.15 1.02       92      131
+#> phi_age30M49      0.03      0.09    -0.14     0.23 1.02       84      103
+#> phi_age50M64     -0.05      0.09    -0.23     0.13 1.03       79      143
+#> phi_age65P       -0.14      0.09    -0.30     0.02 1.02       90      114
+#> phi_sexFemale     0.13      0.06     0.01     0.25 1.01      261      119
+#> 
+#> Further Distributional Parameters:
+#>         Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
+#> cutzero    -2.71      0.11    -2.92    -2.49 1.05       96       94
+#> cutone      1.67      0.02     1.63     1.72 1.04      123      152
+#> 
+#> Draws were sampled using sampling(NUTS). For each parameter, Bulk_ESS
+#> and Tail_ESS are effective sample size measures, and Rhat is the potential
+#> scale reduction factor on split chains (at convergence, Rhat = 1).
 ```
 
 However, these are difficult to interpret as they relate to the Beta distribution, which is highly nonlinear. Generally speaking, higher values of `phi` mean the distribution is more concentrated around a single point. Lower values imply the distribution is more dispersed to the point that it actually becomes bi-modal, meaning that responses could be close to either 0 or 1 but are unlikely in the middle.
 
 Because `phi` is a dispersion parameter, by definition the covariates have no effect on the average value. As a result, we'll need to use the `posterior_predict` function in `brms` if we want to get an idea what the covariates do. We don't have any fancy packages to do this for us, so we'll have to pass in two data frames, one with sex equal to female and one with sex equal to male. We'll want each data frame to have each unique value of age in the data.
 
-```{r plot_phi_sim}
+
+``` r
 
 # we can use some dplyr functions to make this really easy
 
@@ -539,8 +1601,9 @@ data_pred %>%
   scale_fill_viridis_d() +
   theme(panel.background = element_blank(),
         panel.grid=element_blank())
-
 ```
+
+<img src="package_introduction-fig-plot_phi_sim-1.png" alt="" style="display: block; margin: auto;" />
 
 We can see that the female distribution is more clustered around a central value -- 0.75 -- than are men, who are somewhat more likely to be near the extremes of the data. However, the movement is modest, as the value of the coefficient suggests. Regression on `phi` is useful when examining polarizing versus clustering dynamics in the data.
 
@@ -548,9 +1611,8 @@ We can see that the female distribution is more clustered around a central value
 
 You can also use `brms` distributional regression to have covariates that predict the location of the cutpoints. This type of regression would be useful if you want to see if there is variation in the heterogeneity of the scale (i.e., how extreme the bounds are) across levels of a factor. While this is likely only relevant for specific research questions, I include example code below for how to fit this model in case it is of interest. Note that the `manual_prior` option must be used to set priors on regression coefficients as otherwise the model will not have any priors on these coefficients and will not fit well.
 
-```{r cutprior_model}
-#| eval: false
 
+``` r
 # we'll use our data, although we won't fit this model
 
 cutpoint_mod <- ordbetareg(formula=bf(therm ~ education +
@@ -579,7 +1641,8 @@ Finally, we can also simulate data from the ordered beta regression model with t
 
 To access the data simulated for each run, the `return_data=TRUE` option can be set. To get a single simulated dataset, simply use this option combined with a single iteration and set of parameter values. The data are saved as a list in the column `data` in the returned data frame. The chunk below examines the first 10 rows of a single simulated dataset (note that the rows are repeated `k` times for each iteration, while there is one unique simulated dataset per iteration). Each predictor is listed as a `Var` column from 1 to `k`, while the simulated outcome is in the `outcome` column.
 
-```{r check_data,eval=FALSE}
+
+``` r
 
 # NOT RUN IN THE VIGNETTE
 
@@ -594,7 +1657,8 @@ knitr::kable(head(single_data$data[[1]]))
 
 By default, the function simulates continuous predictors. To simulate binary variables, such as in a standard experimental design, use the `beta_type` function to specify `"binary"` predictors and `treat_assign` to determine the proportion assigned to treatment for each predictor. For a standard design with only one treatment variable, we'll also specify that `k=1` for a single covariate. Finally, to estimate a reasonable treatment effect, we will specify that `beta_coef=0.5`, which equals an increase of .5 on the logit scale. While it can be tricky to know a priori what the marginal effect will be (i.e., the actual change in the outcome), the function will calculate marginal effects and report them, so you can play with other options to see what gets you marginal effects/treatment effects of interest.
 
-```{r sim_data_full}
+
+``` r
 
 if(run_model) {
   
@@ -611,12 +1675,12 @@ if(run_model) {
   
 }
 
-
 ```
 
-For example, in the simulation above, the returned data frame stores the true marginal effect in the `marg_eff` column, and lists it as `r round(sim_data$marg_eff[1], 3)`, which is quite a large effect for a $[0,1]$ outcome. The following plot shows some of the summary statistics derived by aggregating over the iterations of the simulation. Some of the notable statistics that are included are power (for all covariates $k$), S errors (wrong sign of the estimated effect) and M errors (magnitude of bias). As can be seen, issues of bias decline markedly for this treatment effect size and a sample of 500 or greater has more than enough power.
+For example, in the simulation above, the returned data frame stores the true marginal effect in the `marg_eff` column, and lists it as 0.284, which is quite a large effect for a $[0,1]$ outcome. The following plot shows some of the summary statistics derived by aggregating over the iterations of the simulation. Some of the notable statistics that are included are power (for all covariates $k$), S errors (wrong sign of the estimated effect) and M errors (magnitude of bias). As can be seen, issues of bias decline markedly for this treatment effect size and a sample of 500 or greater has more than enough power.
 
-```{r sim_plot}
+
+``` r
 
 sim_data %>% 
     select(`Proportion S Errors`="s_err",N,Power="power",
@@ -636,8 +1700,9 @@ sim_data %>%
   theme_minimal() +
   theme(plot.caption = element_text(size=7),
         axis.text.x=element_text(size=8))
-
 ```
+
+<img src="package_introduction-fig-sim_plot-1.png" alt="" style="display: block; margin: auto;" />
 
 While the `sim_ordbeta` function has the ability to iterate over `N`, it is of course possible to do more complex experiments by wrapping the function in a loop and passing different values of other parameters, such as `treat_assign`.
 
@@ -649,9 +1714,24 @@ You could also substitute the true `ordbetareg` function here, although that wou
 
 In the code below I use the ordered beta distribution function `rordbeta` to simulate $Y$ given an average response $mu$ and a dispersion parameter value for $phi$. I also have to pass cutpoints on the logit scale. 
 
-```{r}
+
+``` r
 
 library(DeclareDesign)
+#> Loading required package: randomizr
+#> Loading required package: fabricatr
+#> Loading required package: estimatr
+#> 
+#> Attaching package: 'DeclareDesign'
+#> The following object is masked from 'package:modelsummary':
+#> 
+#>     get_estimates
+#> The following object is masked from 'package:ggplot2':
+#> 
+#>     vars
+#> The following object is masked from 'package:dplyr':
+#> 
+#>     vars
 
 # helper function for glmmTMB ordbetareg fit
 
@@ -689,7 +1769,8 @@ With this code, you have a fully featured experimental design that can be furthe
 
 Note that this code may take some time to run as uses simulation techniques to derive the power code. You can use the `future` package to parallelize over multiple cores to speed things up.
 
-```{r, eval=FALSE}
+
+``` r
 
 # create two designs with identical treatment effects/expected values
 # first uses rordbeta to generate proportion in [0,1]

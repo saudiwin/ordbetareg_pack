@@ -122,7 +122,7 @@
 #'
 #' @references Tsagris, M. and Stewart, C. (2018). A Dirichlet regression
 #'   model for compositional data with zeros. *Lobachevskii Journal of
-#'   Mathematics*, 39(3), 398-412.
+#'   Mathematics*, 39(3), 398-412. \doi{10.1134/S1995080218030198}
 #'
 #' @param formula Either an R formula in the form response/DV ~ var1 + var2
 #'   etc. *or* formula object as created/called by the `brms`

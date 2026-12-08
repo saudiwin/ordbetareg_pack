@@ -61,7 +61,7 @@ test_that("the first category is the reference in the ordered Dirichlet", {
                                     return_stancode = TRUE))
   expect_match(sc, "ordered_dirichlet_lpdf(Y[n] | muy2[n], muy3[n], phi, cutA, cutB, cutC)",
                fixed = TRUE)
-  expect_error(.check_composition(diag(11), "ordered_dirichlet"), "10 categories")
+  expect_warning(.check_composition(diag(11), "ordered_dirichlet"), "10 categories")
 })
 
 test_that("ZADR pattern weights get the Dirichlet prior", {

@@ -585,6 +585,14 @@
   e / rowSums(e)
 }
 
+#' Log density of the Dirichlet with concentrations phi * softmax(eta), at the
+#' shares y; row by row
+#' @noRd
+.dirichlet_lpdf <- function(y, eta, phi) {
+  alpha <- phi * .row_softmax(eta)
+  lgamma(phi) - rowSums(lgamma(alpha)) + rowSums((alpha - 1) * log(y))
+}
+
 #' log_lik method for the composition families
 #' @noRd
 .comp_log_lik <- function(i, prep) {
@@ -594,9 +602,8 @@
   A <- which(y > 0)
   out <- x$lp[, b]
   if (length(A) > 1) {
-    alpha <- x$phi * .row_softmax(x$eta[, A, drop = FALSE])
-    out <- out + lgamma(x$phi) - rowSums(lgamma(alpha)) +
-      drop((alpha - 1) %*% log(y[A]))
+    yA <- matrix(y[A], nrow(x$eta), length(A), byrow = TRUE)
+    out <- out + .dirichlet_lpdf(yA, x$eta[, A, drop = FALSE], x$phi)
   }
   out
 }
@@ -620,7 +627,17 @@
     cum <- t(apply(prob / rowSums(prob), 1, cumsum))
     b <- pmin(1L + rowSums(cum < stats::runif(S)), nrow(P))
   }
-  out <- matrix(0, S, K)
+  .comp_draw_shares(b, x$eta, x$phi)
+}
+
+#' Draw the shares given the pattern numbers b (one per row of eta): from the
+#' Dirichlet with concentrations phi * softmax(eta) over the pattern's
+#' categories, via gamma draws, and zero for the others
+#' @noRd
+.comp_draw_shares <- function(b, eta, phi) {
+  K <- ncol(eta)
+  P <- .comp_patterns(K)
+  out <- matrix(0, nrow(eta), K)
   for (pb in unique(b)) {
     s <- which(b == pb)
     A <- which(P[pb, ])
@@ -628,7 +645,7 @@
       out[s, A] <- 1
       next
     }
-    alpha <- x$phi[s] * .row_softmax(x$eta[s, A, drop = FALSE])
+    alpha <- phi[s] * .row_softmax(eta[s, A, drop = FALSE])
     g <- matrix(stats::rgamma(length(alpha), shape = alpha), nrow = length(s))
     # all shares underflowing to zero is possible only for tiny alpha
     empty <- rowSums(g) == 0

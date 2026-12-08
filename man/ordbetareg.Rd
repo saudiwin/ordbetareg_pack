@@ -96,12 +96,10 @@ corresponding to the prior parameters for the dirchlet distribution
 (alpha parameter) governing the location of the cutpoints between
 the components of the response (continuous vs. degenerate).
 The default is 1 which puts equal probability on
-degenerate versus continuous responses. Likely only needs to be
-changed in a repeated sampling situation to stabilize the cutpoint
-locations across samples. For \code{family = "zadr"}, the concentration of
-the Dirichlet prior on the zero-pattern probabilities instead: one
-positive number (default 1), or one per pattern. With more than a few
-categories the default is a strong prior; see "Composition models"
+degenerate versus continuous responses. For \code{family = "zadr"}, the standard value of 1
+can result in a poorly-fitting model if only some of the k categories are present.
+A lower value, such as 0.1, (i.e., more sparse category patterns) can result in a better
+fit. see "Composition models"
 below.}
 
 \item{phi_coef_prior_mean}{The mean of the Normal distribution prior on the
@@ -326,5 +324,5 @@ summary(ord_fit_mean)
 \references{
 Tsagris, M. and Stewart, C. (2018). A Dirichlet regression
 model for compositional data with zeros. \emph{Lobachevskii Journal of
-Mathematics}, 39(3), 398-412.
+Mathematics}, 39(3), 398-412. \doi{10.1134/S1995080218030198}
 }
