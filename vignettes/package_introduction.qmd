@@ -820,7 +820,7 @@ modelsummary(ord_fit_mean,statistic = "conf.int",
 ```
 
 
-Note that this plot does not show the cut point coefficients or `phi` due to the use of the `coef_map` function. Removing that argument would output all coefficients. `modelsummary` tables have many more options, including output to both html and latex formats. I refer the reader to the [package documentation](https://modelsummary.com/vignettes/modelsummary.html) for more info.
+Note that this plot does not show the cut point coefficients or `phi` due to the use of the `coef_map` function. Removing that argument would output all coefficients. `modelsummary` tables have many more options, including output to both html and latex formats. I refer the reader to the [package documentation](https://modelsummary.com/vignettes/get_started.html) for more info.
 
 As I mentioned earlier, you can interpret sign and significance from the raw coefficients, but substantively, you need marginal effects (see below).
 

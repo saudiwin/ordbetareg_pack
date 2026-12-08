@@ -17,12 +17,13 @@
 
 ## Bug fixes
 
-- `posterior_predict()` and `pp_check_ordbeta()` failed with brms 2.23 and
-  later (`argument "draws" is missing`) (#36). Fitted models carry their own
-  copy of the post-processing code, so models fit with earlier versions need
-  updating: the new `refresh_ordbeta()` does this, and `pp_check_ordbeta()` and
-  the calibration checks do it automatically when a call fails. The bundled
-  example models have been updated.
+- `posterior_predict()` and `pp_check_ordbeta()` failed with brms 2.23
+  (`argument "draws" is missing`) (#36). Fitted models carry their own copy of
+  the post-processing code, and brms 2.24 can run the copy in models fit with
+  earlier versions again, but that copy lacks later fixes and features. The
+  new `refresh_ordbeta()` updates it, and `pp_check_ordbeta()` and the
+  calibration checks do so automatically. The bundled example models have
+  been updated.
 - Fitted models recorded the name of their data as `data`, the name of
   `ordbetareg()`'s own argument, instead of the name of the data passed to it.
   `summary()` printed `Data: data`, and `marginaleffects` (through `insight`)

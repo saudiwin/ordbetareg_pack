@@ -9,8 +9,9 @@ in NEWS.md):
   distribution functions for the ordered Dirichlet (`dorderedDir()`,
   `porderedDir()`, `qorderedDir()` and `rorderedDir()`), two new datasets and
   a new vignette.
-- `posterior_predict()` and `pp_check_ordbeta()` failed with 'brms' 2.23 and
-  later; this is fixed.
+- `posterior_predict()` and `pp_check_ordbeta()` failed on ordered beta
+  models with 'brms' 2.23; this is fixed. The tests pass with 'brms' 2.23.1
+  and 2.24.0.
 - New calibration-based posterior predictive checks, and `pordbeta()` and
   `qordbeta()`, the distribution and quantile functions of the ordered beta
   distribution.
@@ -25,10 +26,21 @@ so building the vignettes runs no models and takes a few seconds.
 ## Test environments
 
 - Local: macOS 26.7 (aarch64-apple-darwin23), R 4.6.1
+- win-builder: Windows Server 2022 (x86_64-w64-mingw32), R 4.6.2
 
 ## R CMD check results
 
-0 errors | 0 warnings | 0 notes
+0 errors | 0 warnings | 1 note
+
+```
+Possibly misspelled words in DESCRIPTION:
+  Tsagris (13:69)
+  ZADR (11:130, 13:59, 14:63)
+```
+
+Both are spelled correctly: Tsagris is the surname of the first author of a cited
+paper, and ZADR is the abbreviation of zero-adjusted Dirichlet regression,
+which the Description defines.
 
 ## Reverse dependencies
 

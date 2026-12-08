@@ -14,13 +14,15 @@ The model with updated family methods. Nothing else is changed.
 }
 \description{
 Models fit with ordbetareg 0.8 or earlier store their own copy of the
-code \code{brms} uses for post-processing, and that code fails with
-brms 2.23 and later (\verb{argument "draws" is missing}). This function swaps in
-the methods from the installed version of ordbetareg.
+code \code{brms} uses for post-processing. With brms 2.23 that code fails
+(\verb{argument "draws" is missing}); later versions of brms can run it again,
+but it lacks the fixes and features of later versions of ordbetareg, such
+as \code{posterior_predict(output = "pit")}. This function swaps in the methods
+from the installed version of ordbetareg.
 }
 \details{
-\code{pp_check_ordbeta()} and the other ordbetareg plotting functions do this
-automatically when needed. Call it yourself before using \code{brms} functions
+\code{pp_check_ordbeta()}, the calibration checks and the other ordbetareg
+plotting functions do this automatically. Call it yourself before using \code{brms} functions
 such as \code{\link[brms:posterior_predict]{brms::posterior_predict()}} or \code{\link[brms:pp_check]{brms::pp_check()}} directly on a
 model fit with an older version, and save the result to avoid repeating it.
 }

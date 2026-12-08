@@ -212,12 +212,14 @@
 #' Update an ordbetareg Fit to the Installed Package's Methods
 #'
 #' Models fit with ordbetareg 0.8 or earlier store their own copy of the
-#' code `brms` uses for post-processing, and that code fails with
-#' brms 2.23 and later (`argument "draws" is missing`). This function swaps in
-#' the methods from the installed version of ordbetareg.
+#' code `brms` uses for post-processing. With brms 2.23 that code fails
+#' (`argument "draws" is missing`); later versions of brms can run it again,
+#' but it lacks the fixes and features of later versions of ordbetareg, such
+#' as `posterior_predict(output = "pit")`. This function swaps in the methods
+#' from the installed version of ordbetareg.
 #'
-#' `pp_check_ordbeta()` and the other ordbetareg plotting functions do this
-#' automatically when needed. Call it yourself before using `brms` functions
+#' `pp_check_ordbeta()`, the calibration checks and the other ordbetareg
+#' plotting functions do this automatically. Call it yourself before using `brms` functions
 #' such as [brms::posterior_predict()] or [brms::pp_check()] directly on a
 #' model fit with an older version, and save the result to avoid repeating it.
 #'
@@ -271,21 +273,22 @@ refresh_ordbeta <- function(model) {
   }, logical(1)))
 }
 
-#' Call a brms post-processing function, refreshing an old fit if it fails
+#' Call a brms post-processing function with the installed methods
 #'
-#' If `fun(model, ...)` errors and the model carries methods from an older
-#' version of ordbetareg, refresh the methods and try once more. Errors that
-#' have nothing to do with stale methods are re-raised as they are.
-#' @return A list with the `value` of the call and the `model` it succeeded
-#'   with, so callers can reuse a refreshed model for later calls.
+#' If the model carries methods from an older version of ordbetareg, refresh
+#' them before calling `fun(model, ...)`. Waiting for the call to fail is not
+#' enough: brms 2.23 could not call the methods of ordbetareg 0.8 and earlier
+#' (#36), but brms 2.24 can, so with it an old fit would quietly use the old
+#' code.
+#' @return A list with the `value` of the call and the `model` it used, so
+#'   callers can reuse a refreshed model for later calls.
 #' @noRd
 .with_refresh <- function(fun, model, ...) {
-  tryCatch(list(value = fun(model, ...), model = model), error = function(e) {
-    if (!.has_stale_methods(model)) stop(e)
-    message("This model was fit with an older version of ordbetareg; updating ",
-            "its methods and trying again. Run `model <- refresh_ordbeta(model)` ",
+  if (.has_stale_methods(model)) {
+    message("This model was fit with an older version of ordbetareg; using the ",
+            "methods of the installed version. Run `model <- refresh_ordbeta(model)` ",
             "once to skip this step.")
     model <- refresh_ordbeta(model)
-    list(value = fun(model, ...), model = model)
-  })
+  }
+  list(value = fun(model, ...), model = model)
 }

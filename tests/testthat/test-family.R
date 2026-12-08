@@ -14,13 +14,17 @@ test_that("refresh_ordbeta repairs a fit with legacy methods (#36)", {
   data("ord_fit_mean", package = "ordbetareg")
   legacy <- make_legacy(ord_fit_mean)
   expect_true(ordbetareg:::.has_stale_methods(legacy))
-  expect_error(brms::posterior_predict(legacy, ndraws = 2), "draws")
+  # brms 2.23 passed `prep` by name, which the old methods, whose second
+  # argument is `draws`, could not take; brms 2.24 passes it by position
+  if (utils::packageVersion("brms") < "2.24.0") {
+    expect_error(brms::posterior_predict(legacy, ndraws = 2), "draws")
+  }
   fixed <- refresh_ordbeta(legacy)
   expect_false(ordbetareg:::.has_stale_methods(fixed))
   expect_no_error(brms::posterior_predict(fixed, ndraws = 2))
 })
 
-test_that(".with_refresh refreshes stale fits and retries once", {
+test_that(".with_refresh refreshes stale fits before the call", {
   data("ord_fit_mean", package = "ordbetareg")
   legacy <- make_legacy(ord_fit_mean)
   expect_message(res <- ordbetareg:::.with_refresh(brms::posterior_predict, legacy, ndraws = 2),
@@ -29,7 +33,7 @@ test_that(".with_refresh refreshes stale fits and retries once", {
   expect_false(ordbetareg:::.has_stale_methods(res$model))
 })
 
-test_that(".with_refresh re-raises errors unrelated to stale methods", {
+test_that(".with_refresh passes on errors from the call", {
   data("ord_fit_mean", package = "ordbetareg")
   expect_error(
     ordbetareg:::.with_refresh(brms::posterior_predict, ord_fit_mean,
