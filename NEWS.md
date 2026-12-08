@@ -1,4 +1,8 @@
-# ordbetareg (development version)
+# ordbetareg V1.0.1
+
+Primarily fixing some display bugs with the vignettes
+
+# ordbetareg V1.0
 
 ## Breaking changes
 

@@ -270,9 +270,9 @@ The `pp_check_ordbeta` function can also show each posterior draw one at a time 
 
 ## Calibration Checks
 
-Three further checks, following the recommendations of [Säilynoja et al. (2025)](https://doi.org/10.48550/arXiv.2503.01509) for discrete and mixed outcomes, look for miscalibration rather than comparing marginal counts. They were proposed and prototyped by Magnus Johansson and require the `bayesplot` package (version 1.16.0 or later). Each has an in-sample version and a leave-one-out version (`loo=TRUE`), which avoids the optimism of checking a model against the data it was fit to.
+I added additional checks for miscalibration based on [Säilynoja et al. (2025)](https://doi.org/10.48550/arXiv.2503.01509) for discrete and mixed outcomes (thanks to Magnus Johansson for the suggestion). These plots require the `bayesplot` package (version 1.16.0 or later).
 
-`ppc_ordbeta_calibration` checks whether the predicted probabilities of the two discrete events, $P(y > 0)$ and $P(y = 1)$, are calibrated: a calibrated model follows the dashed diagonal, and the shaded band shows the variation expected if the model were true. `ppc_ordbeta_pav_residuals` plots the same miscalibration against a covariate, which shows where along that covariate the model goes wrong. `ppc_ordbeta_pit_ecdf` checks the whole outcome, discrete and continuous values together, by testing whether the probability integral transform of each observation is uniform.
+First, the `ppc_ordbeta_calibration` function checks for the calibration of the end points, $P(y > 0)$ and $P(y = 1)$: a calibrated model should vary around the dotted line and stay within the shaded uncertainty inerval. Similarly, `ppc_ordbeta_pav_residuals` uses residuals to look at whether a covariate-adjusted prediction stays within similar bounds. Finally, the `ppc_ordbeta_pit_ecdf` function is able to validate both discrete and continuous values together, which is known as the PIT check. For more information, see the paper referenced above.
 
 ```{r calibration, message=F, eval=requireNamespace("bayesplot", quietly=TRUE) && utils::packageVersion("bayesplot") >= "1.16.0"}
 
@@ -284,7 +284,7 @@ ppc_ordbeta_pit_ecdf(ord_fit_mean, loo=TRUE, seed=1)
 
 ```
 
-The PIT check rejects uniformity for this model. The cause is heaping in the continuous part of the outcome: many respondents chose exactly 50, which a beta distribution cannot represent (the same spike is visible in the continuous posterior predictive plot above).
+It's important to note that there are some values outside the PIT bounds; this is due to the phenomenon of scale heaping in which people leave the slider position at the mid-point (50). While technically the distribution does not fit 50 very well, it is also the case that this is not a feature of the data that is important to model as they represent non-informative responses.
 
 ## Probability of Components of the Scale
 

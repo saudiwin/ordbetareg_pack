@@ -189,7 +189,7 @@ window.Quarto = {
     <ul class="list-unstyled mt-1">
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../index.qmd" class="sidebar-item-text sidebar-link">
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Home</span></a>
   </div>
 </li>
@@ -537,16 +537,16 @@ Number of compositions to draw.
 <div class="cell-output cell-output-stdout">
 <pre><code>          farm  industry  services
 [1,] 0.0000000 0.0000000 1.0000000
-[2,] 0.0000000 0.0000000 1.0000000
-[3,] 0.1522223 0.1520651 0.6957127
+[2,] 0.4330242 0.0000000 0.5669758
+[3,] 0.0000000 0.4581858 0.5418142
 [4,] 0.0000000 1.0000000 0.0000000
-[5,] 0.2948909 0.2957034 0.4094057
-[6,] 0.0000000 0.0000000 1.0000000</code></pre>
+[5,] 0.0000000 0.5648563 0.4351437
+[6,] 0.1402200 0.0000000 0.8597800</code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">colMeans</span>(y <span class="sc">==</span> <span class="dv">0</span>)   <span class="co"># how often each share is zero</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>    farm industry services 
-   0.587    0.582    0.129 </code></pre>
+   0.567    0.590    0.124 </code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># densities: a probability for the pattern of zeros times a density</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">dorderedDir</span>(<span class="fu">rbind</span>(<span class="fu">c</span>(<span class="fl">0.2</span>, <span class="fl">0.3</span>, <span class="fl">0.5</span>), <span class="fu">c</span>(<span class="dv">0</span>, <span class="fl">0.4</span>, <span class="fl">0.6</span>), <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>)),</span>

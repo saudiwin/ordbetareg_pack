@@ -14,3 +14,6 @@ _quarto/
 # rendered output and fit cache of dev/ Quarto docs
 dev/*_cache/
 dev/*_files/
+
+# raw LTER download (107 MB, over GitHub's file size limit)
+data/lter_cover_simplify/data/raw/
