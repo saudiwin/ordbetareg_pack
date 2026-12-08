@@ -119,4 +119,6 @@ test_that("arguments are recycled, named and validated", {
   expect_error(dorderedDir(rbind(y, y, y), mus, 10, cuts), "one row per composition")
   expect_error(qorderedDir(c(0.5, 1.5, 0.5), mu, 10, cuts), "between 0 and 1")
   expect_error(rorderedDir(-1, mu, 10, cuts), "`n`")
+  expect_error(rorderedDir(1, rep(1 / 27, 27), 10, rep(1, 27)),
+               "at most 26 categories")
 })

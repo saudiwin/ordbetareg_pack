@@ -64,6 +64,18 @@ test_that("the first category is the reference in the ordered Dirichlet", {
   expect_warning(.check_composition(diag(11), "ordered_dirichlet"), "10 categories")
 })
 
+test_that("categories are named by letter, up to 26 of them", {
+  expect_equal(.od_cut_names(26)[c(1, 26)], c("cutA", "cutZ"))
+  expect_false(anyDuplicated(.od_cut_names(26)) > 0)
+  expect_false(anyDuplicated(.zadr_weight_names(10)) > 0)
+  # past Z the names would repeat, so both families stop there
+  for (fam in .composition_families) {
+    expect_error(.check_composition(diag(27), fam), "at most 26 categories")
+  }
+  expect_error(.od_cut_names(27), "at most 26 categories")
+  expect_error(.zadr_weight_names(27), "at most 26 categories")
+})
+
 test_that("ZADR pattern weights get the Dirichlet prior", {
   sc <- comp_code(formula = cbind(a, b, c) ~ x1, family = "zadr")
   for (w in .zadr_weight_names(3)) {

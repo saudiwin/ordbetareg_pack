@@ -51,6 +51,7 @@
     stop("Each argument must have either one row (one value for `phi`) or one ",
          "row per composition (", n, " here).", call. = FALSE)
   }
+  .check_comp_categories(K)
   if (K > .od_max_categories) {
     warning("The ordered Dirichlet becomes computationally intensive with more than ",
             .od_max_categories, " categories.", call. = FALSE)

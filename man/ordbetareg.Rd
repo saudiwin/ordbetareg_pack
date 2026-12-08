@@ -230,7 +230,8 @@ is \code{phi} (which can be modeled, e.g. \code{bf(cbind(y1, y2, y3) ~ x, phi ~ 
 In both, the first column is the reference category: its linear predictor
 is zero, and every other category has its own coefficients (named
 \verb{mu<category>} in the output), relative to it. Reorder the columns in
-\code{cbind()} to choose another reference.
+\code{cbind()} to choose another reference. Both support at most 26 categories,
+whose own parameters are named by the letters A to Z in column order.
 \itemize{
 \item \code{"ordered_dirichlet"}: each category has a latent utility
 \eqn{z_k = \theta_k + \epsilon_k} with independent standard Gumbel
@@ -248,13 +249,14 @@ position (\code{cutA} for the first column, \code{cutB}, ...), with prior
 when it leads the others by more than \eqn{-c_k}. With two categories the
 model is the ordered beta with cutpoints \eqn{-c_2} and \eqn{c_1}. When
 \code{init} is left at its default, the thresholds start at 1 and the other
-parameters at random. Limited to 10 categories.
+parameters at random. Warns with more than 10 categories.
 \item \code{"zadr"} (Bayesian zero-adjusted Dirichlet, after Tsagris and Stewart
 2018): the pattern of zeros follows fixed probabilities, one for each
 of the \eqn{2^K - 1} patterns with at least one nonzero share, whatever
 the covariates. They are estimated as positive weights named \code{pat} plus
 the letters of the nonzero categories by column position; use
-\code{\link[=zadr_patterns]{zadr_patterns()}} for the probabilities. Limited to 8 categories.
+\code{\link[=zadr_patterns]{zadr_patterns()}} for the probabilities. Warns with more than 8
+categories, since the number of weights doubles with each one.
 
 Their prior is a symmetric Dirichlet with concentration
 \eqn{\alpha}, set by \code{dirichlet_prior} (default 1). It adds

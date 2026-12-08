@@ -42,14 +42,42 @@
 #' @noRd
 .composition_families <- c("ordered_dirichlet", "zadr")
 
-#' Largest number of categories for the ZADR (one weight per pattern)
+#' Largest number of recommended categories for the ZADR (one weight per pattern)
 #' @noRd
 .zadr_max_categories <- 8
 
-#' Largest number of categories for the ordered Dirichlet: the probability of
+#' Largest number of recommended categories for the ordered Dirichlet: the probability of
 #' an observation's pattern sums over subsets of its active categories
 #' @noRd
 .od_max_categories <- 10
+
+#' Most categories for either family. The families' own parameters are named
+#' by the categories' letters, cutA to cutZ and patA to patABC...Z, and the R
+#' methods (log_lik, posterior_predict, posterior_epred and the distribution
+#' functions) enumerate all 2^K - 1 patterns, which is already infeasible
+#' well before 26 categories.
+#' @noRd
+.comp_max_categories <- 26L
+
+#' Stop when there are too many categories for the families
+#' @noRd
+.check_comp_categories <- function(K) {
+  if (K > .comp_max_categories) {
+    stop("Composition models support at most ", .comp_max_categories,
+         " categories (", K, " here): their parameters are named by letter, ",
+         "and with that many categories the 2^K - 1 patterns of zeros are far ",
+         "too many to compute with anyway. Combine rare categories first.",
+         call. = FALSE)
+  }
+  invisible(K)
+}
+
+#' The letters that name the categories by position (A = first column)
+#' @noRd
+.comp_letters <- function(K) {
+  .check_comp_categories(K)
+  LETTERS[seq_len(K)]
+}
 
 #' Pattern matrix: row b is pattern b, TRUE where the category is nonzero
 #' @noRd
@@ -67,14 +95,15 @@
 #' categories by position (A = first column), e.g. patAC
 #' @noRd
 .zadr_weight_names <- function(K) {
+  L <- .comp_letters(K)
   P <- .comp_patterns(K)
-  paste0("pat", apply(P, 1, function(p) paste(LETTERS[which(p)], collapse = "")))
+  paste0("pat", apply(P, 1, function(p) paste(L[which(p)], collapse = "")))
 }
 
 #' Names of the ordered Dirichlet thresholds: "cut" plus the category's letter
 #' by position (A = first column)
 #' @noRd
-.od_cut_names <- function(K) paste0("cut", LETTERS[seq_len(K)])
+.od_cut_names <- function(K) paste0("cut", .comp_letters(K))
 
 #' The family's own parameters, one per category or pattern
 #' @noRd
@@ -138,6 +167,7 @@
          " rows do not). Divide each row by its sum first.", call. = FALSE)
   }
   K <- ncol(Y)
+  .check_comp_categories(K)
   if (family == "zadr" && K > .zadr_max_categories) {
     warning("The ZADR has one probability per pattern of zeros (2^K - 1 = ",
          2^K - 1, " here); the model becomes computationally intensive with more than ", .zadr_max_categories,
